@@ -1,0 +1,14 @@
+{
+  "characterName": "Zovos",
+  "lichRoot": null,
+  "lichScriptsDir": null,
+  "lichCustomScriptsDir": null,
+  "lichProfilesDir": null,
+  "lichDataDir": null,
+  "genieRoot": null,
+  "genieScriptsDir": null,
+  "rubyExecutable": null,
+  "backupDirectory": ".local\\backups",
+  "deploymentMode": "preview",
+  "logLevel": "INFO"
+}

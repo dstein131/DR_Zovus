@@ -1,0 +1,75 @@
+# DragonRealms: Zovos
+
+Version-controlled configuration and attended scripting for Zovos, an Elf
+Empath reported at circle 140, with combat training as the eventual focus.
+This checkout contains a starter DR-Scripts profile, a read-only Lich status
+script, and Windows tools for previewing, installing, and recovering only
+repository-owned files. **No combat, training, movement, or healing automation
+is enabled.**
+
+## Get started
+
+Requires Windows PowerShell 5.1 or PowerShell 7 on Windows, Git, and Ruby with
+Psych and Minitest for development checks. Lich 5 and Genie are required only
+for an in-game session; DR-Scripts must be bootstrapped before deployment.
+See [installation and connection](docs/installation.md) for what was detected
+and what still needs confirmation.
+
+```powershell
+.\tools\discover.ps1
+# Only if environment.local.json is absent:
+# Copy-Item .\config\environment.example.json .\config\environment.local.json
+# Confirm the paths in the local config.
+.\tools\validate.ps1
+.\tools\deploy.ps1
+```
+
+In VS Code, install the recommended extensions if useful and use **Tasks: Run
+Task**. Tasks do not run on save or start the game. If the Ruby check fails
+before YAML loading, see [troubleshooting](docs/troubleshooting.md).
+
+## What goes where
+
+| Area | Purpose |
+|---|---|
+| [`profiles/`](profiles/) | `Zovos-setup.yaml` maps to Lich's `scripts\profiles\Zovos-setup.yaml`. It is an empty mapping and inherits defaults; it is not permission to run community automation. |
+| [`scripts/custom/`](scripts/custom/) | `zovos-status.lic` maps to Lich's `scripts\custom\zovos-status.lic`. Manually type `,zovos-status` in Genie after setup. It sends no commands to the game. |
+| [`character/`](character/) | Reported baseline and private manual snapshot template. |
+| [`config/`](config/), [`tools/`](tools/) | Machine-local configuration, discovery, validation, and managed-file operations. |
+| [`tests/`](tests/), [CI](.github/workflows/validate.yml) | Ruby syntax, mocked Lich state, YAML, and Windows filesystem fixture tests. No game connection or deployment. |
+| [`.vscode/`](.vscode/), [Copilot instructions](.github/copilot-instructions.md) | Editor settings, explicit tasks, and contributor guidance. |
+
+Genie remains the frontend, Lich owns scripting and state, and DR-Scripts owns
+community functionality. There are no Genie runtime artifacts or local
+frameworks to install. See the [architecture](docs/architecture.md) and
+[pinned upstream references](docs/upstream-reference.md).
+
+## Deploy and recover
+
+Run `.\tools\deploy.ps1` and inspect both targets before any apply. A live
+write requires the local `deploymentMode` to be `allow-apply` **and** the
+`-Apply` flag. No operation adopts an existing profile or script, deletes
+runtime files, or replaces community code. Close Lich and Genie before
+applying a reviewed change; other tools and editors do not honor the
+deployment lock.
+
+```powershell
+.\tools\status.ps1
+.\tools\backup.ps1                    # Explicitly writes a local backup, not the runtime
+.\tools\restore.ps1 -BackupId ID      # Preview; substitute the displayed backup ID
+```
+
+See [installation](docs/installation.md#deploy-back-up-and-restore) for
+selective restore and [troubleshooting](docs/troubleshooting.md) for conflicts.
+Keep deployment metadata and backups private. Do not copy application trees,
+credentials, account databases, session data, or full game logs into Git.
+
+## Next milestone
+
+Confirm the Genie-to-Lich connection, bootstrap DR-Scripts as the operator,
+and collect the [character baseline](docs/character.md). Then run `,validate`
+in Genie on the deployed profile. Use the [Combat Empath rules](docs/combat-empath.md),
+[training plan](docs/training-plan.md), and [backlog](docs/roadmap.md) before
+introducing any active settings. Follow the
+[DragonRealms scripting policy](https://elanthipedia.play.net/Policy:Scripting_policy)
+and remain present and responsive.

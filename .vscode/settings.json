@@ -1,0 +1,25 @@
+{
+  "files.associations": {
+    "*.lic": "ruby"
+  },
+  "files.encoding": "utf8",
+  "files.eol": "\n",
+  "files.trimTrailingWhitespace": true,
+  "files.insertFinalNewline": true,
+  "editor.insertSpaces": true,
+  "editor.detectIndentation": false,
+  "editor.tabSize": 2,
+  "[powershell]": {
+    "editor.tabSize": 4
+  },
+  "[yaml]": {
+    "editor.defaultFormatter": "redhat.vscode-yaml"
+  },
+  "yaml.validate": true,
+  "search.exclude": {
+    "**/.local": true,
+    "**/character/snapshots/*.yaml": true,
+    "**/config/environment.local.json": true,
+    "**/vendor/bundle": true
+  }
+}

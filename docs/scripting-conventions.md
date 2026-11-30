@@ -1,0 +1,38 @@
+# Scripting conventions
+
+Use the [upstream reference](upstream-reference.md) before implementing a
+feature. Start with DR-Scripts, use the smallest verified YAML override, and
+compose documented libraries only when upstream scripts do not cover the
+need. Keep character-specific values in profiles rather than in Ruby.
+Prefer truthful `unknown` output over guessing at cache defaults. Treat
+YAML tag support in Lich as different from generic safe offline parsing.
+
+Use snake_case Ruby identifiers, two-space indentation, and UTF-8/LF.
+Standalone project validation may use standard Ruby dependencies; avoid
+extra gems in runtime scripts. Use `.lic` entry points named `zovos-*`. Keep
+PowerShell compatible with Windows PowerShell 5.1, quote paths, and pass
+literal paths to filesystem operations.
+
+## Runtime safety and observability
+
+- No autostart, skill scheduler, movement, or recovery loop by default.
+  Remain present and responsive under the
+  [scripting policy](https://elanthipedia.play.net/Policy:Scripting_policy).
+- For each future active action require verified prerequisites, a meaningful
+  success response/state check and a bounded failure/cancellation path.
+  Unexpected injury, bleeding, shock, low resources, missing gear,
+  engagement, immobilization, stun, death, navigation errors and disconnects
+  stop the script; do not guess an escape route, follow-up cast, or restart.
+- Use monotonic time for durations and timeouts, UTC timestamps for logs,
+  and brief `DEBUG`, `INFO`, `WARN`, or `ERROR` messages. Report operation,
+  outcome, reason and duration; add bounded retry counts only if there are
+  retries. Never log credentials, account data or full transcripts.
+- Do not hide runtime exceptions. Distinguish invalid inputs and unavailable
+  state from defects. `zovos-status` has no waits, retries or dependent
+  scripts to cancel or clean up. A longer script must clean up only resources
+  it owns, and document how to stop it under Lich.
+
+For future text parsing, capture representative and adversarial *synthetic
+or sanitized* fixtures before implementing. Test delayed, absent, duplicate,
+unexpected and ambiguous responses. Test cancellation deadlines and retry
+limits offline; only a separate attended check can validate live behavior.

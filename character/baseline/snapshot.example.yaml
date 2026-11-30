@@ -1,0 +1,40 @@
+schema_version: 1
+character: null
+captured_utc: null
+instance: null
+sources: []
+identity: null
+attributes: null
+advancement:
+  tdps: null
+  open_spell_slots: null
+  circle_requirements: null
+# Each observed skill: name, ranks, progress_percent, mindstate (0..34).
+skills: null
+magic:
+  known_spells: null
+  active_spells: null
+  attunement: null
+  observed_preparation_limits: null
+  guardian_spirit: null
+condition:
+  vitality: null
+  mana: null
+  concentration: null
+  stamina: null
+  wounds: null
+  bleeding: null
+  shock: null
+encounter:
+  room_name: null
+  room_id: null
+  engaged: null
+  balance: null
+  position: null
+items:
+  held: null
+  equipped: null
+  containers: null
+crafting_disciplines: null
+observations: []
+unresolved: []

@@ -1,0 +1,74 @@
+=begin
+Display read-only, cached DragonRealms state. No commands are sent to the game.
+Usage: ;zovos-status
+=end
+
+report = lambda do
+  started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  log = lambda do |level, message|
+    respond("[#{Time.now.utc.strftime('%Y-%m-%dT%H:%M:%SZ')}] [#{level}] [zovos-status] #{message}")
+  end
+
+  unless defined?(Script) && defined?(XMLData) && defined?(Lich::DragonRealms::DRInfomon) &&
+         defined?(Lich::DragonRealms::DRStats) && defined?(Lich::DragonRealms::DRSkill) &&
+         defined?(Lich::DragonRealms::DRSpells)
+    log.call('WARN', 'DragonRealms Lich 5 state APIs are unavailable.')
+    next
+  end
+  unless Script.current.vars.empty?
+    log.call('WARN', 'Usage: ;zovos-status (no arguments)')
+    next
+  end
+
+  identity = [XMLData.game.to_s, XMLData.name.to_s, XMLData.room_count]
+  unless identity[0].start_with?('DR') && !identity[1].empty?
+    log.call('WARN', 'No active DragonRealms character stream.')
+    next
+  end
+  unless Lich::DragonRealms::DRInfomon.startup_complete?
+    log.call('WARN', 'Lich startup state is not ready. Retry manually after login settles.')
+    next
+  end
+
+  stats = Lich::DragonRealms::DRStats
+  spells = Lich::DragonRealms::DRSpells
+  skills = Lich::DragonRealms::DRSkill.list.dup.map { |skill| [skill.name, skill.rank, skill.percent, skill.exp] }
+  attributes = %i[strength reflex agility charisma discipline wisdom intelligence stamina]
+  show = ->(value) { value.nil? || value == '' ? 'unknown' : value.inspect }
+  positive = ->(value) { value if value.is_a?(Integer) && value.positive? }
+  show_names = ->(values) { values.empty? ? 'not observed' : values.sort.map { |name| show.call(name) }.join(', ') }
+
+  lines = [
+    "Character: #{show.call(identity[1])} (#{show.call(identity[0])}), race #{show.call(stats.race)}, " \
+    "guild #{show.call(stats.guild)}, circle #{show.call(positive.call(stats.circle))}",
+    "Room: #{show.call(XMLData.room_name)}"
+  ]
+  lines << "Attributes: #{attributes.map { |key| "#{key}=#{show.call(positive.call(stats.public_send(key)))}" }.join(', ')}"
+  %i[health mana concentration stamina].each do |resource|
+    maximum = XMLData.public_send(:"max_#{resource}")
+    current = XMLData.public_send(resource)
+    value = if maximum.is_a?(Integer) && maximum.positive? && current.is_a?(Integer) && current.between?(0, maximum)
+              "#{current}/#{maximum}"
+            else
+              'unknown'
+            end
+    lines << "#{resource}: #{value}"
+  end
+  lines << "Known spells: #{show_names.call(spells.known_spells.keys)}"
+  lines << "Active spells: #{show_names.call(spells.active_spells.keys)}"
+  lines << 'Skills: not observed' if skills.empty?
+  skills.sort_by(&:first).each do |name, rank, percent, mindstate|
+    lines << "Skill #{show.call(name)}: #{rank} ranks, #{percent}% to next, #{mindstate}/34 learning"
+  end
+
+  unless identity == [XMLData.game.to_s, XMLData.name.to_s, XMLData.room_count]
+    log.call('WARN', 'Character or room changed during collection; no summary emitted.')
+    next
+  end
+  log.call('INFO', 'Cached stream data only; may be incomplete or stale. Not a readiness check.')
+  lines.each { |line| respond(line) }
+  elapsed_ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1_000).round
+  log.call('INFO', "Finished read-only status (#{elapsed_ms} ms).")
+end
+
+report.call

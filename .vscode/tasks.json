@@ -1,0 +1,90 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Zovos: Environment discovery",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-File", "${workspaceFolder}\\tools\\discover.ps1"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Zovos: Repository validation",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-File", "${workspaceFolder}\\tools\\validate.ps1"],
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "Zovos: Ruby syntax",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-File", "${workspaceFolder}\\tools\\validate.ps1", "-Check", "Ruby"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Zovos: YAML syntax",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-File", "${workspaceFolder}\\tools\\validate.ps1", "-Check", "Yaml"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Zovos: Automated tests",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-File", "${workspaceFolder}\\tools\\validate.ps1", "-Check", "Tests"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Zovos: Deployment preview",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-File", "${workspaceFolder}\\tools\\deploy.ps1"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Zovos: Runtime backup",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-File", "${workspaceFolder}\\tools\\backup.ps1"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Zovos: Deploy (apply)",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-File", "${workspaceFolder}\\tools\\deploy.ps1", "-${input:deployFlag}"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Zovos: Runtime status",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-File", "${workspaceFolder}\\tools\\status.ps1"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Zovos: Restoration preview",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-File", "${workspaceFolder}\\tools\\restore.ps1", "-BackupId", "${input:backupId}"],
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "deployFlag",
+      "type": "pickString",
+      "description": "Review the preview first. Apply modifies the configured runtime when allowed.",
+      "options": ["Preview", "Apply"],
+      "default": "Preview"
+    },
+    {
+      "id": "backupId",
+      "type": "promptString",
+      "description": "Backup ID from the backup output (not a path)"
+    }
+  ]
+}
