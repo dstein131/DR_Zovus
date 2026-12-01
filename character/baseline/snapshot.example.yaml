@@ -7,9 +7,14 @@ identity: null
 attributes: null
 advancement:
   tdps: null
+  circle: null
+  total_ranks: null
   open_spell_slots: null
   circle_requirements: null
-# Each observed skill: name, ranks, progress_percent, mindstate (0..34).
+# Each observed skill: name, ranks, progress_percent, mindstate (0..34), mindstate_label.
+# Leave a value null when it was not observed; never substitute 0.
+# `ruby tools/training_audit.rb import --exp-all exp.txt --character NAME --captured-utc TIME`
+# produces this list from pasted EXP ALL output.
 skills: null
 magic:
   known_spells: null

@@ -32,7 +32,11 @@ lag or contain defaults. Use manual observations for decisions.
 
 Copy the [snapshot template](../character/baseline/snapshot.example.yaml)
 into [`character/snapshots/`](../character/snapshots/) under a UTC timestamped
-filename. Keep raw logs, third-party player details, and account data out of
+filename, or import a pasted `EXP ALL` (include the
+`Time Development Points` line) with
+`ruby tools/training_audit.rb import --exp-all exp.txt --character Zovos --captured-utc <ISO-8601Z> --output character/snapshots/<stamp>.yaml`.
+Two snapshots can then be compared with `ruby tools/training_audit.rb report --before … --after …`.
+Keep raw logs, third-party player details, and account data out of
 this repository. Mark sources and evidence explicitly; distinguish observed
 facts, user reports, and unknowns. Review the completed snapshot before
 adding derived character settings.

@@ -1,0 +1,195 @@
+# yaml-language-server: $schema=none
+# PROPOSED T2 profile for Zovos. Not deployed; not read by tools/deploy.ps1.
+# Compare with ../Zovos-t2.yaml (the working profile). Only the weapon block
+# is enabled; every new block is start: 0 until its prerequisites are
+# verified live (see docs/training-coverage-audit.md, roadmap section).
+#
+# Change summary vs the working profile:
+#   1. Named anchors for skill groups so stop_on / crossing_training stay in sync.
+#   2. Town training split into a tool-free group (verify first) and a
+#      tool-dependent group (needs instrument/book/compendium/appraisal items).
+#   3. A magic-training block for Augmentation/Warding/Utility (needs
+#      training_spells filled from a verified SPELLS listing).
+#   4. training_abilities made explicit (same as base default) so the audit
+#      tool can see Perception/HUNT coverage without base.yaml.
+#   5. TDP (verified by TDP INFO 2026-12-01): only Parry + Small Blunt feed
+#      Weapon TDPs and Shield + Light Armor feed Armor TDPs. The rotation is
+#      kept for breadth; see the audit for a narrower TDP-focused option.
+#   6. Light Thrown: the `whip` override on the leather whip taught nothing
+#      (0/34 after 3.7 h, re-checked with exp skill LT). The weighted haralun
+#      throwing club is catalogued Light Thrown \ Light Blunt, so it is used
+#      thrown here (no override; combat-trainer retrieves thrown weapons).
+#      Attended check needed: the club must come back after each throw.
+training_list:
+  - name: Weapon rotation
+    skill: &weapon_skills
+      - Small Edged
+      - Small Blunt
+      - Large Edged
+      - Large Blunt
+      - Twohanded Edged
+      - Twohanded Blunt
+      - Polearms
+      - Staves
+      - Bow
+      - Crossbow
+      - Slings
+      - Light Thrown
+      - Heavy Thrown
+      - Brawling
+      - Offhand Weapon
+    start: 32
+    scripts:
+      - hunting-buddy t2
+  - name: Self magic
+    skill: &self_magic_skills
+      - Augmentation
+      - Warding
+      - Utility
+    start: 0 # enable after training_spells is filled from SPELLS and one cast per skill is verified
+    scripts:
+      - magic-training
+  - name: Town skills without tools
+    skill: &town_no_tools
+      - Athletics
+      - Attunement
+      - Empathy
+      - Perception
+    start: 0 # enable after routes in Crossing are walked once attended
+    scripts:
+      - crossing-training t2
+  - name: Town skills needing tools
+    skill: &town_tools
+      - Appraisal
+      - First Aid
+      - Outdoorsmanship
+      - Scholarship
+    start: 0 # Performance omitted: no instrument seen; First Aid/Scholarship/Appraisal need verified items
+    scripts:
+      - crossing-training t2
+
+t2_avoids: []
+t2_before_startup: []
+t2_after_shutdown: []
+t2_skip_awaken: true
+t2_burgle_every_block: false
+
+crossing_training:
+  - Athletics
+  - Attunement
+  - Empathy
+  - Perception
+  - Appraisal
+  - First Aid
+  - Outdoorsmanship
+  - Scholarship
+
+# Fill from a verified SPELLS listing before enabling the Self magic block.
+# Shape per magic-training.lic: skill name -> { abbrev:, mana:, cambrinth: }.
+training_spells: {}
+
+# Same as the base default; explicit so coverage tooling sees it.
+training_abilities:
+  Hunt: 80
+
+hunting_info:
+  - :zone: gigantic_lachmate
+    :duration: 30
+    stop_on: *weapon_skills
+    args:
+      - construct
+health_threshold: 60
+sell_loot_skip_bank: true
+loot_bodies: false
+skinning:
+  skin: false
+  dissect: false
+
+weapon_training:
+  Small Edged: sickle
+  Small Blunt: Damaris mace
+  Large Edged: steel dagesse
+  Large Blunt: "ka'hurst hhr'ata"
+  Twohanded Edged: glaes flamberge
+  Twohanded Blunt: lifesculpted akabo
+  Polearms: lifesculpted glaive
+  Staves: Damaris quarterstaff
+  Bow: Damaris shortbow
+  Crossbow: wyndwood crossbow
+  Slings: finivire slingshot
+  Light Thrown: throwing club
+  Heavy Thrown: meteor hammer
+  Brawling: ''
+  Offhand Weapon: throwing club
+
+offhand_thrown: false
+attack_overrides:
+  Heavy Thrown: whip
+
+damaris_weapon_sets: {}
+
+gear:
+  - :name: sickle
+    :container: kirmiko pocket
+  - :name: mace
+    :adjective: Damaris
+    :container: kirmiko pocket
+  - :name: dagesse
+    :adjective: steel
+    :container: portal
+  - :name: "hhr'ata"
+    :adjective: "ka'hurst"
+    :container: portal
+  - :name: flamberge
+    :adjective: glaes
+    :container: portal
+  - :name: akabo
+    :adjective: lifesculpted
+    :container: kirmiko pocket
+  - :name: glaive
+    :adjective: lifesculpted
+    :container: kirmiko pocket
+  - :name: quarterstaff
+    :adjective: Damaris
+    :container: kirmiko pocket
+  - :name: shortbow
+    :adjective: Damaris
+    :container: kirmiko pocket
+  - :name: crossbow
+    :adjective: wyndwood
+    :container: portal
+  - :name: slingshot
+    :adjective: finivire
+    :container: portal
+  - :name: whip
+    :adjective: leather
+    :container: thigh bag
+  - :name: hammer
+    :adjective: meteor
+    :container: thigh bag
+  - :name: club
+    :adjective: throwing
+    :container: portal
+  - :name: helm
+    :adjective: leather
+    :is_worn: true
+  - :name: mask
+    :adjective: plate
+    :is_worn: true
+  - :name: hauberk
+    :adjective: darkstone
+    :is_worn: true
+  - :name: shield
+    :adjective: leather
+    :is_worn: true
+  - :name: gloves
+    :adjective: brigandine
+    :is_worn: true
+
+gear_sets:
+  standard:
+    - leather helm
+    - plate mask
+    - darkstone hauberk
+    - leather shield
+    - brigandine gloves

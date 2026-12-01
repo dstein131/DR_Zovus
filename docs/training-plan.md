@@ -1,6 +1,10 @@
 # Training plan
 
-This is a plan for **attended**, operator-selected sessions, not an enabled rotation. Start with `Zovos-setup.yaml` as `{}` and passive status only. No known ranks, equipment, spellbook, hunting grounds, or resource thresholds means no initial hunting, backtraining, magic, or crafting configuration. See the [upstream capability matrix](upstream-reference.md#capability-matrix) and [Combat Empath rules](combat-empath.md).
+See the [training coverage audit](training-coverage-audit.md) for the
+2026-12-01 skill matrix, T2 findings, TDP model and roadmap; this page keeps
+the operating rules and the current hunt notes.
+
+This is a plan for **attended**, operator-selected sessions. `Zovos-setup.yaml` stays `{}`; the active settings live in the `t2` suffix profile. See the [upstream capability matrix](upstream-reference.md#capability-matrix) and [Combat Empath rules](combat-empath.md).
 
 ## Establish a baseline before choosing activities
 
@@ -42,9 +46,12 @@ that force a new hunt. Melee and Missile Mastery learn alongside their
 applicable weapon attacks, not as separate rotation entries. Spell training,
 crafting, and other tool- or route-dependent skills are not configured.
 
-Both blocks have `start: 0` (never eligible for normal mindstates); no
-hunt or safe-return room has been configured. This is not a launch command
-or a deployment target. The default profile remains empty.
+The weapon block is enabled at `start: 32` with a 30-minute hunt of
+standard gigantic lachmates (`gigantic_lachmate`, construct mode,
+`stop_on` all 15 weapons, `health_threshold: 60`). The town block remains
+`start: 0` until its routes and tools are verified. The route from Crossing
+uses Alfren's Ferry via `bescort`, which needs fare on hand
+(`bescort_fare_handling` is off, so it will not visit a bank).
 
 Before enabling either block:
 
@@ -55,16 +62,26 @@ Before enabling either block:
    The installed Lich 5.25.0 equipment helpers have special handling for
    `portal`; confirm actual retrieval there rather than trusting recursive
    inventory indentation. The iron sickle has already been checked in the
-   kirmiko pocket. Check that the three Damaris forms are separate available
-   weapons; the draft does not configure automatic transformations.
-2. The weighted throwing club is cataloged as Light Blunt, which qualifies
-   for [tertiary offhand use](https://elanthipedia.play.net/Offhand_Weapon_skill#Restrictions);
-   the Medium Edged sickle does not. Verify offhand use and unarmed Brawling
-   independently. The [leather whip](https://elanthipedia.play.net/Weapon:Braided_ice-veined_leather_whip_arrayed_with_knots_of_blued_moonsilver)
+   kirmiko pocket. The weapon inventory lists the Damaris mace, quarterstaff
+   and shortbow there at the same time. Verify each can be drawn directly;
+   the draft does not configure automatic transformations. The wyndwood
+   crossbow is the selected heavy crossbow; the other crossbows and shortbow
+   in the eddy are not part of this rotation.
+2. The [weighted haralun throwing club](https://elanthipedia.play.net/Weapon:Weighted_haralun_throwing_club)
+   is cataloged as Light Blunt, which qualifies for
+   [tertiary offhand use](https://elanthipedia.play.net/Offhand_Weapon_skill#Restrictions);
+   the Medium Edged sickle does not. The profile selects `throwing club`
+   for offhand melee and does not throw it (the game does not accept
+   `haralun` as a keyword for this item). Brawling uses empty hands; it
+   does not draw the hand claws or swap the worn brawling gear. Verify both
+   skills independently. The [leather whip](https://elanthipedia.play.net/Weapon:Braided_ice-veined_leather_whip_arrayed_with_knots_of_blued_moonsilver)
    and [meteor hammer](https://elanthipedia.play.net/Weapon:Vicious_agonite_meteor_hammer_terminated_with_blackened_skulls)
-   use `WHIP` for Light and Heavy Thrown, respectively, and are not melee
-   substitutes. The installed trainer supports that verb as an attack override
-   and skips thrown-item retrieval for it.
+   were both configured with a `whip` attack override. Heavy Thrown learned
+   (11/34) but Light Thrown did not (0/34, re-checked with `exp skill LT`),
+   so since 2026-12-01 Light Thrown uses the thrown
+   [throwing club](https://elanthipedia.play.net/Weapon:Weighted_haralun_throwing_club)
+   with no override; confirm the club is retrieved after each throw. See the
+   [coverage audit](training-coverage-audit.md#8-recommended-configuration-changes).
 3. Verify a known exit and each target with
    [`PERCEIVE <creature>`](https://elanthipedia.play.net/Perceive_command#Empath_Options);
    require an explicit absence of life essence. Recheck health, shock and
@@ -79,3 +96,30 @@ Before enabling either block:
    training; an untaught skill can trigger the same block repeatedly. Do
    not enable the combat block until safe transitions and abort behavior are
    verified. Keep both startup and shutdown hooks empty for the first trials.
+
+### Candidate hunt review (2026-12-01)
+
+The supplied `EXP ALL` output reports weapon ranks of 493-530, Parry 559,
+Shield 613 and Evasion 670. These are user-reported observations, not an
+independently verified combat baseline.
+
+For a Crossing-based character, the first candidate to investigate is
+[standard gigantic lachmates near Leth Deriel](https://elanthipedia.play.net/index.php?title=Gigantic_lachmate_(1)&oldid=688908).
+The reference classifies them as constructs and lists a 350-550 skill
+range. The [Premium variant](https://elanthipedia.play.net/index.php?title=Gigantic_lachmate_(2)&oldid=676957)
+lists 375-625 and requires Premium access. Installed DR-Scripts provides
+`gigantic_lachmate` and `gigantic_lachmate_stairs`, respectively, but its
+zone comments instead list 350-400 and 375-425. Published ranges are
+anecdotal; this disagreement requires an attended learning check, not an
+assumption that either variant teaches all 15 weapon skills. Both references
+also report resistance to Brawling/impact damage.
+
+[Ashu hhinvi near Muspar'i](https://elanthipedia.play.net/index.php?title=Ashu_hhinvi&oldid=591414)
+are another construct candidate, with a listed 500-700 range and installed
+zone `ashu_hhinvi`. They are not local to Crossing and can swarm up to four;
+they are not an automatic first-return hunt.
+
+No candidate is configured or enabled. Before any offense, independently
+verify the actual target has no life essence, equipment handling, current
+condition, and a known route and safe exit. Do not copy a zone's room list
+into the profile as proof that its route or occupants are safe.

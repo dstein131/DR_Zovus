@@ -1,11 +1,13 @@
 # DragonRealms: Zovos
 
 Version-controlled configuration and attended scripting for Zovos, an Elf
-Empath reported at circle 140, with combat training as the eventual focus.
-This checkout contains a starter DR-Scripts profile, a read-only Lich status
-script, and Windows tools for previewing, installing, and recovering only
-repository-owned files. **No combat, training, movement, or healing automation
-is enabled.**
+Empath at circle 140 training as a Combat Empath. This checkout contains the
+starter DR-Scripts profile, the `t2` suffix profile that runs an attended
+construct hunt, a read-only Lich status script, an offline training-coverage
+audit tool, and Windows tools for previewing, installing, and recovering
+repository-owned files. Automation runs only when the operator starts
+`,t2 t2` and stays present; see the
+[training coverage audit](docs/training-coverage-audit.md).
 
 ## Get started
 
@@ -32,10 +34,10 @@ before YAML loading, see [troubleshooting](docs/troubleshooting.md).
 
 | Area | Purpose |
 |---|---|
-| [`profiles/`](profiles/) | `Zovos-setup.yaml` maps to Lich's `scripts\profiles\Zovos-setup.yaml`. It is an empty mapping and inherits defaults; it is not permission to run community automation. |
+| [`profiles/`](profiles/) | `Zovos-setup.yaml` (empty mapping, inherits defaults) and `Zovos-t2.yaml` (the attended hunt profile, loaded with `,t2 t2`). `proposed/` holds candidate changes that are never deployed. |
 | [`scripts/custom/`](scripts/custom/) | `zovos-status.lic` maps to Lich's `scripts\custom\zovos-status.lic`. Manually type `,zovos-status` in Genie after setup. It sends no commands to the game. |
-| [`character/`](character/) | Reported baseline and private manual snapshot template. |
-| [`config/`](config/), [`tools/`](tools/) | Machine-local configuration, discovery, validation, and managed-file operations. |
+| [`character/`](character/) | Reported baseline and private snapshots (ignored by Git). `ruby tools/training_audit.rb import` builds one from pasted `EXP ALL` output. |
+| [`config/`](config/), [`tools/`](tools/) | Machine-local configuration, discovery, validation, managed-file operations, and the offline `training_audit.rb` coverage/TDP report. |
 | [`tests/`](tests/), [CI](.github/workflows/validate.yml) | Ruby syntax, mocked Lich state, YAML, and Windows filesystem fixture tests. No game connection or deployment. |
 | [`.vscode/`](.vscode/), [Copilot instructions](.github/copilot-instructions.md) | Editor settings, explicit tasks, and contributor guidance. |
 

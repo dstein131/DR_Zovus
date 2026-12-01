@@ -57,7 +57,9 @@ try {
     }
     if ($Check -in @('All','Yaml')) { Invoke-Ruby @('tools\check_yaml.rb') }
     if ($Check -in @('All','Tests')) {
-        Invoke-Ruby @('tests\unit\status_test.rb')
+        foreach ($test in Get-ChildItem -LiteralPath 'tests\unit' -Filter '*_test.rb' -File | Sort-Object Name) {
+            Invoke-Ruby @($test.FullName)
+        }
         & '.\tests\integration\runtime-files.tests.ps1'
     }
 } finally {

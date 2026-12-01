@@ -1,0 +1,14 @@
+Circle: 42
+Showing all skills that you have skill in.
+
+          SKILL: Rank/Percent towards next rank/Amount learning/Mindstate Fraction
+    Shield Usage:    120 54% dabbling       (1/34)     Light Armor:    118 07% clear          (0/34)
+     Small Edged:    101 93% attentive     (10/34)     Small Blunt:    130 81% absorbing     (15/34)
+   Melee Mastery:    112 41% riveted       (28/34)       Life Magic:    200 92% clear          (0/34)
+      Attunement:    150 21% clear          (0/34)          Empathy:    241 07% clear          (0/34)
+        Appraisal:     99 08% clear          (0/34)       Perception:     88 10% captivated    (26/34)
+
+Total Ranks Displayed: 1359
+Time Development Points: 410  Favors: 3  Deaths: 0  Departs: 0
+Rested EXP Stored: 1:00 hours  Usable This Cycle: 2:00 hours  Cycle Refreshes: 20:00 hours
+Overall state of mind: clear

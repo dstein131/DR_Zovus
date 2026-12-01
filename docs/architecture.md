@@ -5,7 +5,7 @@
 | Genie 5 | Display and native conveniences. No Genie script or config is shipped. |
 | Lich 5 | Proxy, script lifecycle, XML state, DragonRealms parser, and community distribution. |
 | DR-Scripts | Community profile loading, helpers and gameplay scripts. Remains updater-owned. |
-| This repository | Zovos configuration, one cached-state reporter, offline project tooling, and documentation. |
+| This repository | Zovos configuration, one cached-state reporter, the offline `training_audit.rb` coverage report, offline project tooling, and documentation. |
 
 `zovos-status.lic` reads the Lich cache after DRInfomon startup. It does not
 send commands, launch another script, sleep, mutate user settings, or persist
@@ -17,7 +17,10 @@ discards its summary. The status script is not a combat readiness check.
 
 ## Runtime file ownership
 
-The PowerShell tools select from exactly two repository-relative paths.
+The PowerShell tools select from exactly two repository-relative paths
+(`Zovos-setup.yaml` and `zovos-status.lic`); `Zovos-t2.yaml` is not yet a
+managed file and was installed by hand (see the
+[coverage audit](training-coverage-audit.md#2-repository-audit-findings)).
 No arbitrary source or destination entries from JSON are executable.
 Explicit runtime overrides must match Lich's documented layout. The tool
 refuses suspected instance-specific profiles, naming collisions and reparse

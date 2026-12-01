@@ -1,0 +1,21 @@
+schema_version: 1
+character: Testname
+captured_utc: "2026-01-01T10:00:00Z"
+sources: ["synthetic fixture"]
+advancement:
+  circle: 42
+  tdps: 400
+  total_ranks: null
+skills:
+  - { name: Small Edged, ranks: 100, progress_percent: 50, mindstate: 0 }
+  - { name: Small Blunt, ranks: 130, progress_percent: 0, mindstate: 5 }
+  - { name: Large Edged, ranks: 90, progress_percent: 0, mindstate: 0 }
+  - { name: Shield Usage, ranks: 120, progress_percent: 10, mindstate: 0 }
+  - { name: Light Armor, ranks: 118, progress_percent: 0, mindstate: 0 }
+  - { name: Chain Armor, ranks: 110, progress_percent: 0, mindstate: 0 }
+  - { name: Defending, ranks: 300, progress_percent: 0, mindstate: 0 }
+  - { name: Empathy, ranks: 241, progress_percent: 0, mindstate: 0 }
+  - { name: Appraisal, ranks: 99, progress_percent: 0, mindstate: 0 }
+  - { name: Perception, ranks: 88, progress_percent: 0, mindstate: 0 }
+  - { name: Only In Before, ranks: 10, progress_percent: 0, mindstate: 0 }
+  - { name: Unknown Rank Skill, ranks: null, progress_percent: null, mindstate: null }

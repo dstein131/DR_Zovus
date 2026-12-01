@@ -1,0 +1,50 @@
+# TDP model used by tools/training_audit.rb. Documented mechanics only; no
+# invented weights. Flip `usable` to false to suppress estimates entirely.
+#
+# Sources: Elanthipedia "Time Development Point" (revision 2026-09-16,
+# oldid 694928), the official announcement (Lyneya, 2026-08-13), and Zovos's
+# in-game `TDP INFO` on 2026-12-01, which reconciled the model:
+#   pool average reported per skillset = floor(mean of the counted skills);
+#   cumulative TDPs per pool ~= (avg*(avg+1)/2) / 200 * payout
+#   (Armor 10283 vs 10274 reported, Weapons 8153 vs 8151, Magic 10677 vs
+#   10670, Survival 10033 vs 10030, Lore 10742 vs 10740, Guild 1770 exact).
+# The counted-skill lists below match what TDP INFO printed.
+usable: true
+verification: "Reconciled with in-game TDP INFO for Zovos on 2026-12-01 (within 0.1% per pool)"
+source: "https://elanthipedia.play.net/Time_Development_Point (2026-09-16); Post:Official-announcements_-_Lyneya_-_8/13/2026_-_14:43; TDP INFO 2026-12-01"
+description: "Per-skillset pool: when the average of the top X eligible skills reaches a new whole number N, N points enter that pool; each 200 points pays the skillset's TDP value"
+pool_points: 200
+# TDPs paid per filled pool.
+payouts:
+  Weapon: 11
+  Armor: 11
+  Magic: 10
+  Survival: 10
+  Lore: 10
+  Guild: 1
+# X per TDP INFO for an Empath: "0 Armor/Weapon skills to gain circles and up
+# to 2 to earn the maximum TDPs", Magic 5 required / 6 counted, Survival 4 / 5,
+# Lore 4 / 5. (The wiki chart's 2/2/5/5/6 required counts were wrong for Empaths.)
+top_x:
+  Weapon: 2
+  Armor: 2
+  Magic: 6
+  Survival: 5
+  Lore: 5
+  Guild: 1
+# Never counted toward any pool average (wiki lists "Ranged Mastery"; the
+# in-game skill is Missile Mastery, so both spellings are excluded).
+# Parry Ability DOES count (TDP INFO listed it for Weapons).
+excluded_skills:
+  - Defending
+  - Melee Mastery
+  - Missile Mastery
+  - Ranged Mastery
+  - Offhand Weapon
+  - Life Magic
+# The guild skill feeds its own 1-TDP pool rather than Lore.
+pool_overrides:
+  Empathy: Guild
+# Circling (not modeled here): 100 + circle TDPs per circle from circle 10
+# through 150; none after 150. TDP INFO reported 23369 from circles and
+# 600 base for Zovos.

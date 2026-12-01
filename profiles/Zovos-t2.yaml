@@ -1,7 +1,12 @@
-# Attended T2 draft. A start of 0 keeps each block disabled pending live verification.
+# yaml-language-server: $schema=none
+# Attended T2 profile for Zovos (load with ",t2 t2"). The weapon block hunts
+# standard gigantic lachmates (constructs) near Leth Deriel. The Self magic
+# and town blocks are start: 0 until their prerequisites are verified live
+# (docs/training-coverage-audit.md, roadmap). profiles/proposed/ carries the
+# same structure with change notes.
 training_list:
   - name: Weapon rotation
-    skill:
+    skill: &weapon_skills
       - Small Edged
       - Small Blunt
       - Large Edged
@@ -17,21 +22,33 @@ training_list:
       - Heavy Thrown
       - Brawling
       - Offhand Weapon
-    start: 0
+    start: 32
     scripts:
       - hunting-buddy t2
-  - name: Town skills
-    skill: &town_skills
-      - Appraisal
+  - name: Self magic
+    skill: &self_magic_skills
+      - Augmentation
+      - Warding
+      - Utility
+    start: 0 # enable after training_spells is filled from SPELLS and one cast per skill is verified
+    scripts:
+      - magic-training
+  - name: Town skills without tools
+    skill: &town_no_tools
       - Athletics
       - Attunement
       - Empathy
+      - Perception
+    start: 0 # enable after routes in Crossing are walked once attended
+    scripts:
+      - crossing-training t2
+  - name: Town skills needing tools
+    skill: &town_tools
+      - Appraisal
       - First Aid
       - Outdoorsmanship
-      - Perception
-      - Performance
       - Scholarship
-    start: 0
+    start: 0 # Performance omitted: no instrument seen; First Aid/Scholarship/Appraisal need verified items
     scripts:
       - crossing-training t2
 
@@ -41,10 +58,31 @@ t2_after_shutdown: []
 t2_skip_awaken: true
 t2_burgle_every_block: false
 
-crossing_training: *town_skills
+crossing_training:
+  - Athletics
+  - Attunement
+  - Empathy
+  - Perception
+  - Appraisal
+  - First Aid
+  - Outdoorsmanship
+  - Scholarship
 
-# No live target, town route, or safe return room has been verified.
-hunting_info: []
+# Fill from a verified SPELLS listing before enabling the Self magic block.
+# Shape per magic-training.lic: skill name -> { abbrev:, mana:, cambrinth: }.
+training_spells: {}
+
+# Same as the base default; explicit so coverage tooling sees it.
+training_abilities:
+  Hunt: 80
+
+hunting_info:
+  - :zone: gigantic_lachmate
+    :duration: 30
+    stop_on: *weapon_skills
+    args:
+      - construct
+health_threshold: 60
 sell_loot_skip_bank: true
 loot_bodies: false
 skinning:
@@ -63,13 +101,13 @@ weapon_training:
   Bow: Damaris shortbow
   Crossbow: wyndwood crossbow
   Slings: finivire slingshot
-  Light Thrown: leather whip
+  Light Thrown: throwing club
   Heavy Thrown: meteor hammer
   Brawling: ''
   Offhand Weapon: throwing club
 
+offhand_thrown: false
 attack_overrides:
-  Light Thrown: whip
   Heavy Thrown: whip
 
 damaris_weapon_sets: {}

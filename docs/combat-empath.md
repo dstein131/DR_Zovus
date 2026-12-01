@@ -1,6 +1,11 @@
 # Combat Empath: safety model
 
-**Design only.** Zovos is reported to be an Elf, circle 140, and an Empath returning to play. No current spellbook, abilities, shock level, combat ranks, equipment, hunting area, or safe route has been verified. Circle is not proof of any of them. The initial `{}` profile enables no repository combat configuration, and `;zovos-status` sends no game commands. Do not start a combat, travel, healing, or pet script as part of setup.
+**Design only.** Zovos is an Elf Empath at circle 140. As of 2026-12-01 one
+attended construct hunt (standard gigantic lachmates via `,t2 t2`) has been
+run; spellbook, abilities, shock history and safe routes beyond that zone
+remain unverified. Circle is not proof of any of them. `;zovos-status` sends
+no game commands. Do not start a combat, travel, healing, or pet script as
+part of setup.
 
 The project requires attended play: remain able to respond in the game and stop scripts before stepping away. See the [archived in-game POLICY 16 text](https://elanthipedia.play.net/index.php?title=Policy:Scripting_policy&oldid=454663) and check the current game policy before trials.
 

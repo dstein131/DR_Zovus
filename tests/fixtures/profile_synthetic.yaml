@@ -1,0 +1,34 @@
+training_list:
+  - name: Weapons
+    skill: [Small Edged, Small Blunt, Large Edged]
+    start: 32
+    scripts: [hunting-buddy t2]
+  - name: Town
+    skill: [Empathy, Appraisal, Perception]
+    start: 0
+    scripts: [crossing-training t2]
+  - name: Broken
+    skill: [Empathy]
+    start: 40
+    scripts: [hunting-buddy t2, combat-trainer]
+crossing_training: [Empathy, Appraisal, Perception]
+hunting_info:
+  - :zone: gigantic_lachmate
+    :duration: 30
+    stop_on: [Small Edged, Small Blunt, Large Edged, Bow]
+    args: [construct]
+weapon_training:
+  Small Edged: sickle
+  Small Blunt: mace
+  Large Edged: ""
+skinning:
+  skin: false
+training_abilities:
+  Hunt: 80
+gear:
+  - :name: sickle
+    :container: pocket
+  - :name: mace
+    :container: pocket
+gear_sets:
+  standard: []

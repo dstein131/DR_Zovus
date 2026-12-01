@@ -1,0 +1,223 @@
+# Skill -> DR-Scripts trainer map used by tools/training_audit.rb.
+#
+# status: confirmed  = behavior read in the installed script AND observed live for Zovos
+#         inferred   = behavior read in the installed script (DR-Scripts pin 3f9f78a / Lich 5.25.0), not observed live
+#         unverified = script owns the skill but prerequisites/behavior for Zovos are unknown
+# mode:   direct   = the script trains the skill on purpose when `via` is configured
+#         indirect = the skill learns as a side effect of the script running
+# via:    profile key that must be set for the trainer to be "configured":
+#         weapon_training (skill is a key), weapon_training_any, crossing_training (skill in list),
+#         training_spells (skill is a key), hunting_info, section.key, or always.
+# scheduled_by: scripts that can appear in a t2 training_list block and own this trainer.
+#
+# Skillset names follow the in-game EXP groups. Empathy is the guild skill
+# (Lore for circle requirements; its own TDP pool per tools/data/tdp-assumptions.yaml).
+schema_version: 1
+sources:
+  - "crossing-training.lic dispatch (installed copy, lines 157-219) and Empathy gate (line 657)"
+  - "magic-training.lic accepted skills (lines 37-46), training_spells/magic_training (76-93)"
+  - "combat-trainer.lic defenses (358-382), armor (2266-2272), masteries (5436-5440), offensive spells (2477), Tactics (4014, 4328)"
+  - "Live observation 2026-12-01: weapon rotation, masteries, Perception (Hunt) and defenses learning on gigantic lachmates"
+
+skills:
+  # --- Weapon (Empath tertiary) ---
+  Small Edged: &weapon
+    skillset: Weapon
+    trainers:
+      - { script: combat-trainer, mode: direct, via: weapon_training, status: confirmed,
+          scheduled_by: [hunting-buddy, combat-trainer],
+          requires: ["weapon listed in gear", "Empath-safe target (construct, or undead under Absolution)"] }
+  Large Edged: *weapon
+  Twohanded Edged: *weapon
+  Small Blunt: *weapon
+  Large Blunt: *weapon
+  Twohanded Blunt: *weapon
+  Slings: *weapon
+  Bow: *weapon
+  Crossbow: *weapon
+  Staves: *weapon
+  Polearms: *weapon
+  Light Thrown: *weapon
+  Heavy Thrown: *weapon
+  Brawling:
+    skillset: Weapon
+    trainers:
+      - { script: combat-trainer, mode: direct, via: weapon_training, status: confirmed,
+          scheduled_by: [hunting-buddy, combat-trainer],
+          requires: ["empty-string weapon_training entry for unarmed", "target not impact-resistant for useful learning"] }
+  Offhand Weapon:
+    skillset: Weapon
+    trainers:
+      - { script: combat-trainer, mode: direct, via: weapon_training, status: confirmed,
+          scheduled_by: [hunting-buddy, combat-trainer],
+          requires: ["light weapon (tertiary offhand restriction)", "offhand_thrown false unless throwing is intended"] }
+  Parry Ability: &combat_defense
+    skillset: Weapon
+    trainers:
+      - { script: combat-trainer, mode: indirect, via: weapon_training_any, status: confirmed,
+          scheduled_by: [hunting-buddy, combat-trainer],
+          requires: ["defensive stance settings (default_stance / priority_defense)"],
+          note: "learns from being attacked while a parrying weapon is held" }
+  Melee Mastery: &mastery
+    skillset: Weapon
+    trainers:
+      - { script: combat-trainer, mode: indirect, via: weapon_training_any, status: confirmed,
+          scheduled_by: [hunting-buddy, combat-trainer], note: "learns alongside the matching weapon attacks" }
+  Missile Mastery: *mastery
+
+  # --- Armor (Empath tertiary) ---
+  Shield Usage:
+    skillset: Armor
+    trainers:
+      - { script: combat-trainer, mode: indirect, via: weapon_training_any, status: confirmed,
+          scheduled_by: [hunting-buddy, combat-trainer], requires: ["shield worn (gear_sets standard)"] }
+  Light Armor: &armor
+    skillset: Armor
+    trainers:
+      - { script: combat-trainer, mode: indirect, via: weapon_training_any, status: confirmed,
+          scheduled_by: [hunting-buddy, combat-trainer], requires: ["a piece of that armor type worn and being hit"] }
+  Chain Armor: *armor
+  Brigandine: *armor
+  Plate Armor: *armor
+  Defending:
+    skillset: Armor
+    trainers:
+      - { script: combat-trainer, mode: indirect, via: weapon_training_any, status: confirmed,
+          scheduled_by: [hunting-buddy, combat-trainer], note: "learns from all defensive contests" }
+  Evasion:
+    skillset: Survival
+    trainers:
+      - { script: combat-trainer, mode: indirect, via: weapon_training_any, status: confirmed,
+          scheduled_by: [hunting-buddy, combat-trainer] }
+
+  # --- Magic (Empath secondary) ---
+  Life Magic:
+    skillset: Magic
+    trainers:
+      - { script: magic-training, mode: indirect, via: training_spells, status: inferred,
+          scheduled_by: [magic-training, crossing-training], note: "any Life spell cast; primary magic skill" }
+      - { script: crossing-training, mode: direct, via: crossing_training, status: inferred,
+          requires: ["use_research / research_skills configured"], note: "do_research branch (line 164)" }
+  Attunement:
+    skillset: Magic
+    trainers:
+      - { script: crossing-training, mode: direct, via: crossing_training, status: inferred,
+          requires: ["attunement rooms in town data (Crossing has them)", "exp_timers Attunement default 130s"],
+          note: "runs attunement (perceive mana walk) or research (line 169)" }
+      - { script: magic-training, mode: indirect, via: training_spells, status: inferred, scheduled_by: [magic-training, crossing-training] }
+  Arcana:
+    skillset: Magic
+    trainers:
+      - { script: crossing-training, mode: direct, via: crossing_training, status: unverified,
+          requires: ["use_research true and research_skills, or Arcana training method"], note: "train_arcana (line 160); research XP gate <18" }
+  Targeted Magic: &offensive_magic
+    skillset: Magic
+    trainers:
+      - { script: combat-trainer, mode: direct, via: offensive_spells, status: unverified,
+          scheduled_by: [hunting-buddy, combat-trainer],
+          requires: ["offensive_spells list", "Empath: damaging casts only at constructs/absolved undead; Paralysis documented non-damaging"] }
+  Debilitation:
+    skillset: Magic
+    trainers:
+      - { script: combat-trainer, mode: direct, via: offensive_spells, status: unverified,
+          scheduled_by: [hunting-buddy, combat-trainer], requires: ["offensive_spells list", "verified non-damaging or construct target"] }
+      - { script: crossing-training, mode: direct, via: training_spells, status: unverified,
+          requires: ["training_spells Debilitation entry", "train_with_spells"], note: "train_magic branch (line 171)" }
+  Augmentation: &self_magic
+    skillset: Magic
+    trainers:
+      - { script: magic-training, mode: direct, via: training_spells, status: inferred,
+          scheduled_by: [magic-training, crossing-training],
+          requires: ["known spell per skill in training_spells", "magic_training_room", "mana/concentration headroom"] }
+  Warding: *self_magic
+  Utility: *self_magic
+  Sorcery:
+    skillset: Magic
+    trainers:
+      - { script: magic-training, mode: direct, via: training_spells, status: unverified,
+          scheduled_by: [magic-training, crossing-training],
+          requires: ["cross-realm spell or runestone", "crossing_training_sorcery_room; justice considerations"] }
+
+  # --- Survival (Empath secondary) ---
+  Athletics:
+    skillset: Survival
+    trainers:
+      - { script: crossing-training, mode: direct, via: crossing_training, status: inferred,
+          requires: ["athletics climb rooms in town data", "stops at mindstate >= 30"], note: "train_athletics (line 162)" }
+  Perception:
+    skillset: Survival
+    trainers:
+      - { script: combat-trainer, mode: direct, via: training_abilities.Hunt, status: confirmed,
+          scheduled_by: [hunting-buddy, combat-trainer], note: "HUNT ability; base default Hunt: 80 (inherited unless base supplied)" }
+      - { script: crossing-training, mode: direct, via: crossing_training, status: inferred,
+          note: "outdoorsmanship trainer in perception mode (line 197)" }
+  Stealth:
+    skillset: Survival
+    trainers:
+      - { script: crossing-training, mode: direct, via: crossing_training, status: inferred,
+          requires: ["hide/stalk rooms; hide_to_steal only if stealing"], note: "train_stealth (line 207)" }
+  Locksmithing:
+    skillset: Survival
+    trainers:
+      - { script: crossing-training, mode: direct, via: crossing_training, status: unverified,
+          requires: ["training boxes (training_box_list) or consumable_lockboxes", "lockpick_room_id", "exp_timers Locksmithing 600s"],
+          note: "train_locksmithing (line 183)" }
+  Thievery:
+    skillset: Survival
+    trainers:
+      - { script: crossing-training, mode: direct, via: crossing_training, status: unverified,
+          requires: ["stealing from shops: legal/justice risk, separate approval"], note: "train_thievery (line 213)" }
+  First Aid:
+    skillset: Survival
+    trainers:
+      - { script: crossing-training, mode: direct, via: crossing_training, status: inferred,
+          requires: ["compendium/bandages or faskinner setup", "exp_timers First Aid 400s"], note: "train_first_aid (line 179)" }
+  Outdoorsmanship:
+    skillset: Survival
+    trainers:
+      - { script: crossing-training, mode: direct, via: crossing_training, status: inferred,
+          requires: ["forage/collect area; mine_for_outdoorsmanship optional"], note: "train_outdoorsmanship (lines 187-191)" }
+  Skinning:
+    skillset: Survival
+    trainers:
+      - { script: combat-trainer, mode: indirect, via: skinning.skin, status: unverified,
+          scheduled_by: [hunting-buddy, combat-trainer],
+          requires: ["skinning knife", "skinnable target (gigantic lachmates are NOT skinnable)"] }
+
+  # --- Lore (Empath primary) ---
+  Scholarship:
+    skillset: Lore
+    trainers:
+      - { script: crossing-training, mode: direct, via: crossing_training, status: inferred,
+          requires: ["study book or art supplies in hometown", "stops at mindstate >= 30"], note: "train_scholarship (line 201)" }
+  Appraisal:
+    skillset: Lore
+    trainers:
+      - { script: crossing-training, mode: direct, via: crossing_training, status: inferred,
+          requires: ["appraisal_training list (pouches, gear, art, bundle, zills)"], note: "train_appraisal (line 158)" }
+  Performance:
+    skillset: Lore
+    trainers:
+      - { script: crossing-training, mode: direct, via: crossing_training, status: unverified,
+          requires: ["instrument setting and an owned instrument (none seen in Zovos's weapon inventory)"], note: "train_performance (line 199)" }
+  Tactics:
+    skillset: Lore
+    trainers:
+      - { script: combat-trainer, mode: direct, via: training_abilities.Tactics, status: inferred,
+          scheduled_by: [hunting-buddy, combat-trainer], note: "circle/bob/weave maneuvers; analyze requires use_analyze_combos" }
+  Forging: &workorder
+    skillset: Lore
+    trainers:
+      - { script: crossing-training, mode: direct, via: crossing_training, status: unverified,
+          requires: ["train_workorders true", "discipline tools, materials, logbook, crafting_container; separate approval"],
+          note: "work-order branch via workorders.lic" }
+  Engineering: *workorder
+  Outfitting: *workorder
+  Alchemy: *workorder
+  Enchanting: *workorder
+  Empathy:
+    skillset: Lore
+    trainers:
+      - { script: crossing-training, mode: direct, via: crossing_training, status: inferred,
+          requires: ["(Empathy + Attunement)/2 >= 75 ranks (line 657)", "perceive_health_rooms in town data"],
+          note: "walks perceive_health_rooms; no patient contact" }
