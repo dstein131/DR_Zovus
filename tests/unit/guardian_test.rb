@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'minitest/autorun'
+require_relative '../support/lich_script'
 
 # Offline: Lich's cached state is a set of stand-ins the test changes between polls.
 class Script
@@ -51,7 +52,7 @@ class GuardianTest < Minitest::Test
 
   def run_script(arguments = nil)
     Script.current.vars.replace(arguments ? [arguments] : [])
-    eval(File.read(SCRIPT_PATH), binding, SCRIPT_PATH, 1)
+    eval(LichScript.source(SCRIPT_PATH), binding, SCRIPT_PATH, 1)
     @dying.each(&:call)
     @output.join("\n")
   end

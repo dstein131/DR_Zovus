@@ -1,7 +1,7 @@
 =begin
 Browse, search and choose DragonRealms titles across every category.
 
-Usage:
+How to use:
   ;zovos-titles scan [category]   ask the game for your titles and remember them
   ;zovos-titles list [category]   show the remembered titles
   ;zovos-titles find <text>       search the remembered titles

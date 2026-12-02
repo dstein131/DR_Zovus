@@ -1,7 +1,7 @@
 =begin
 Watch a script-cast Guardian Spirit during a hunt. Sends no game commands.
 
-Usage:
+How to use:
   ;zovos-guardian
 
 Meant to run beside a hunt, started and stopped by hunting-buddy:

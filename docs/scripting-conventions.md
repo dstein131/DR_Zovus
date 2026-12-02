@@ -13,6 +13,14 @@ extra gems in runtime scripts. Use `.lic` entry points named `zovos-*`. Keep
 PowerShell compatible with Windows PowerShell 5.1, quote paths, and pass
 literal paths to filesystem operations.
 
+**Never write a line that is only a word and a colon in a `.lic` file**,
+such as `Usage:`, not even inside a `=begin`/`=end` comment. Lich reads
+every such line as a script label (`/^([\d_\w]+):$/` in `Script#initialize`),
+cuts the file there and runs the pieces separately, so the script fails with
+a syntax error at start. Put text after the colon or use several words
+(`How to use:`). The unit tests load each script through
+`tests/support/lich_script.rb`, which refuses a file with such a line.
+
 ## Runtime safety and observability
 
 - No autostart, skill scheduler, movement, or recovery loop by default.

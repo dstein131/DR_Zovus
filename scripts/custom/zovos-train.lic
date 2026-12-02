@@ -1,7 +1,7 @@
 =begin
 Run one training script as a recorded, guarded block.
 
-Usage:
+How to use:
   ;zovos-train <suffix> [max=<minutes>] <script> [args]
   ;zovos-train report [count]     show the last recorded blocks (default 10)
   ;zovos-train reset <label|all>  clear a block's no-progress back-off

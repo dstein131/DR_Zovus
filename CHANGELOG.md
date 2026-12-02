@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Fix `zovos-train.lic`, `zovos-guardian.lic` and `zovos-titles.lic` failing
+  at start with "embedded document meets end of file": a bare `Usage:` line
+  in the header comment is a script label to Lich, which cut each file
+  there. The script tests now load files the way Lich does and refuse such
+  a line.
 - Audit T2 training against the installed scripts and the 2026-12-01
   `EXP ALL` (see `docs/training-coverage-audit.md`). Findings: the
   `athletics` block is not certain to end above 450 ranks; nothing skips a

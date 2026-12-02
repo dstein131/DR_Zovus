@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'minitest/autorun'
+require_relative '../support/lich_script'
 require 'json'
 require 'tmpdir'
 require 'fileutils'
@@ -119,7 +120,7 @@ class TrainTest < Minitest::Test
   def run_script(arguments = nil)
     @tick ||= -> { Script.running.clear }
     Script.current.vars.replace(arguments ? [arguments] : [])
-    eval(File.read(SCRIPT_PATH), binding, SCRIPT_PATH, 1)
+    eval(LichScript.source(SCRIPT_PATH), binding, SCRIPT_PATH, 1)
     @tick = nil
     records.last
   end
