@@ -1,0 +1,117 @@
+=begin
+Watch a script-cast Guardian Spirit during a hunt. Sends no game commands.
+
+Usage:
+  ;zovos-guardian
+
+Meant to run beside a hunt, started and stopped by hunting-buddy:
+    hunting_info:
+      - :zone: ...
+        during:
+          - zovos-guardian
+
+Every five seconds it reads Lich's cached state and warns, once per episode:
+  * Guardian Spirit is active but no warrior has been in the room for 30
+    seconds (lost, killed or left behind). combat-trainer recasts only when
+    the spell itself drops.
+  * Guardian Spirit dropped three times within ten minutes.
+  * Another player is in the room while a warrior is. An aggressive warrior
+    attacks other players' warriors; the names are not logged.
+
+It only reports; the operator decides. It exits when hunting-buddy stops it,
+when neither hunting-buddy nor combat-trainer has run for a minute, or after
+four hours. Stop it by hand with ;kill zovos-guardian.
+=end
+
+guardian = lambda do
+  log = lambda do |level, message|
+    respond("[#{Time.now.utc.strftime('%Y-%m-%dT%H:%M:%SZ')}] [#{level}] [zovos-guardian] #{message}")
+  end
+  spell = 'Guardian Spirit'
+  poll_seconds = 5
+  missing_grace = 30    # seconds the spell may be active with no warrior in the room
+  drop_limit = 3        # drops within drop_window that are worth a warning
+  drop_window = 600
+  orphan_seconds = 60   # exit when no hunt script has run for this long
+  max_seconds = 4 * 3600
+
+  unless defined?(Script) && defined?(XMLData) && defined?(DRSpells) && defined?(DRRoom)
+    log.call('WARN', 'DragonRealms Lich 5 APIs are unavailable.')
+    next
+  end
+  unless XMLData.game.to_s.start_with?('DR') && !XMLData.name.to_s.empty?
+    log.call('WARN', 'No active DragonRealms character stream.')
+    next
+  end
+  unless Script.current.vars.empty?
+    log.call('WARN', 'Usage: ;zovos-guardian (no arguments)')
+    next
+  end
+
+  elapsed = 0
+  missing_for = 0
+  missing_warned = false
+  crowded = false
+  was_active = false
+  drops = []
+  idle_for = 0
+  counts = { 'missing' => 0, 'drops' => 0, 'crowded' => 0 }
+  before_dying do
+    log.call('INFO', "Watched for #{elapsed / 60} min: warrior missing #{counts['missing']} times, " \
+                     "spell dropped #{counts['drops']} times, room shared #{counts['crowded']} times.")
+  end
+  log.call('INFO', "Watching #{spell}. This script only reports; it sends nothing to the game.")
+
+  loop do
+    spells = DRSpells.active_spells
+    active = spells.is_a?(Hash) && spells.key?(spell)
+    warrior = DRRoom.npcs.include?('warrior')
+    others = (DRRoom.pcs - DRRoom.group_members).size
+
+    if was_active && !active
+      counts['drops'] += 1
+      drops << elapsed
+      drops.reject! { |at| elapsed - at > drop_window }
+      if drops.size >= drop_limit
+        log.call('WARN', "#{spell} has dropped #{drops.size} times in #{drop_window / 60} minutes. Check mana, shock and PERCEIVE before the next cast.")
+        drops.clear
+      end
+    end
+    was_active = active
+
+    missing_for = active && !warrior ? missing_for + poll_seconds : 0
+    if missing_for.zero?
+      missing_warned = false
+    elsif missing_for >= missing_grace && !missing_warned
+      missing_warned = true
+      counts['missing'] += 1
+      log.call('WARN', "#{spell} is active but no warrior has been in the room for #{missing_for} seconds. " \
+                       'It will not be recast while the spell is up: LOOK, and RELEASE CYCLIC if the warrior is gone.')
+    end
+
+    if warrior && others.positive?
+      unless crowded
+        crowded = true
+        counts['crowded'] += 1
+        log.call('WARN', "#{others} other player(s) in the room with a warrior present. An aggressive warrior attacks other players' " \
+                         'warriors. COMMAND WARRIOR TO BEHAVIOR DEFENSIVE or PASSIVE is the quieter setting; nothing was sent.')
+      end
+    else
+      crowded = false
+    end
+
+    idle_for = Script.running?('hunting-buddy') || Script.running?('combat-trainer') ? 0 : idle_for + poll_seconds
+    if idle_for >= orphan_seconds
+      log.call('INFO', 'No hunt script is running; stopping.')
+      break
+    end
+    if elapsed >= max_seconds
+      log.call('WARN', "Stopping after #{max_seconds / 3600} hours.")
+      break
+    end
+    pause poll_seconds
+    elapsed += poll_seconds
+  end
+end
+
+guardian.call

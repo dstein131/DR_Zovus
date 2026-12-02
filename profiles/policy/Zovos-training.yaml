@@ -1,0 +1,90 @@
+# yaml-language-server: $schema=none
+# Training policy for Zovos: the goals and reviewed decisions that a Lich
+# profile cannot hold. Read only by tools/training_audit.rb (`plan`, `titles`,
+# `report --policy`). Never deployed, and no Lich script reads it.
+#
+# Nothing here is a rank. Ranks come from a snapshot (the latest complete
+# EXP ALL is 2026-12-01 17:12Z). A null value means "not yet checked in game".
+schema_version: 1
+character: Zovos
+guild: Empath
+reviewed_utc: "2026-12-02"
+
+# Goals in priority order; the plan report lists them and tags each
+# recommendation with the goal it serves.
+goals:
+  - Reliable Empath circle progression
+  - Strong combat defenses, Parry Ability first
+  - Chain Armor first, with one useful secondary armor
+  - Two primary weapons, keeping the broad rotation
+  - Keep the edged and blunt Empath titles reachable
+  - TDPs from meaningful rank gains
+  - Efficient magic, survival and lore training
+  - No activity that teaches nothing
+  - Interruptible, safe automation
+
+# Next circle. The rank is the cumulative Empathy requirement in the installed
+# circlecheck.lic (4, 5, 6 and 7 ranks per circle through circles 10, 30, 100
+# and 150). EXP CIRCLE on 2026-12-01 named Empathy as the only unmet
+# requirement; it did not print this number, so it stays unverified.
+circle:
+  current: 140
+  target: 141
+  requirements:
+    - skill: Empathy
+      ranks: 847
+      verified: false
+      source: "circlecheck.lic Empath table; EXP CIRCLE 2026-12-01 (Empathy only)"
+
+defenses:
+  priority: Parry Ability
+  monitor: [Evasion, Shield Usage, Parry Ability, Tactics]
+
+armor:
+  primary: Chain Armor
+  # Elanthipedia Armor, "Clownsuiting": every extra armor type worn adds
+  # maneuvering hindrance, which penalizes all defenses, Evasion most.
+  max_types: 2
+  skills: [Light Armor, Chain Armor, Brigandine, Plate Armor]
+  revert_gear_set: standard
+  # The five worn pieces in gear_sets.standard. armor_skill and covers stay
+  # null until APPRAISE reports them; an item's name is not evidence.
+  worn:
+    - { item: leather helm, armor_skill: null, covers: null }
+    - { item: plate mask, armor_skill: null, covers: null }
+    - { item: darkstone hauberk, armor_skill: null, covers: null }
+    - { item: brigandine gloves, armor_skill: null, covers: null }
+  shield: leather shield
+
+weapons:
+  signature: Staves
+  # Second primary chosen 2026-12-02 from the 17:12Z snapshot: Small Blunt is
+  # the highest weapon, the only weapon counted for Weapon TDPs, one-handed
+  # (parry and shield both stay in use), and already past the blunt ranks
+  # Hodierna's Hoof needs. See docs/training-plan.md.
+  primary: [Staves, Small Blunt]
+  considered: [Staves, Twohanded Blunt, Small Edged, Large Edged, Twohanded Edged, Small Blunt]
+
+titles:
+  - Lifeblade
+  - "Asketi's Fang"
+  - Exsanguinator
+  - "Hodierna's Hoof"
+  - Warrior Empath
+
+# Attributes from INFO, needed by three titles. Empty until recorded.
+stats: {}
+
+# Reviewed classifications the tool cannot work out from a profile. A skill
+# that a profile schedules is reported as scheduled regardless.
+classification:
+  manual:
+    Thievery: "stealing from shops and burglary carry fines and jail; restricted for Empath circles (circlecheck.lic)"
+    Sorcery: "backlash risk and justice; restricted for Empath circles (circlecheck.lic)"
+    Engineering: "work orders buy and consume materials; needs tools, a logbook and approval"
+  deferred:
+    Skinning: "gigantic lachmates are not skinnable (Elanthipedia); needs a skinnable construct"
+    Forging: "far below the five counted Lore skills; no TDP or circle effect"
+    Outfitting: "far below the five counted Lore skills; no TDP or circle effect"
+    Alchemy: "far below the five counted Lore skills; no TDP or circle effect"
+    Enchanting: "far below the five counted Lore skills; no TDP or circle effect"

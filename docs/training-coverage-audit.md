@@ -1,339 +1,431 @@
-# Training coverage and TDP audit (2026-12-01)
+# Training coverage and TDP audit (2026-12-02)
 
-Scope: the whole repository, the installed DR-Scripts/Lich copies that Zovos
-actually runs, and two `EXP ALL` captures from 2026-12-01 (13:32Z before the
-first hunt, 17:12Z after ~3.7 h of attended T2). Nothing here changes the live
-installation. Regenerate the numbers with the
-[offline audit tool](#how-to-regenerate-this-analysis).
+Scope: the whole repository, the installed DR-Scripts and Lich copies Zovos
+runs (files dated 2026-11-30, read only), Elanthipedia pages read on
+2026-12-02, and the two `EXP ALL` captures of 2026-12-01 (13:32Z and 17:12Z).
+The audit itself changed nothing in the live installation; the profile and
+scripts it led to were installed afterwards ([section 8](#8-recommended-configuration-changes)).
+Nothing has been run in game.
+
+**The 17:12Z capture is the latest complete skill dump.** It was taken after
+3.67 h of the weapon hunt and *before* the town blocks, combat magic and
+Guardian Spirit were added that evening. Every statement below about town
+training, magic and Guardian Spirit therefore comes from reading code, not
+from measurement.
 
 Tags: **Confirmed** = read in installed code or observed live for Zovos;
-**Inferred** = follows from documented mechanics or code, not yet observed;
-**Requires Live Verification** = needs an attended in-game check.
+**Inferred** = follows from code or documented mechanics, not yet observed;
+**Requires Live Verification** = needs an attended in-game check
+([checklist](live-validation.md)).
 
 ## 1. Executive summary
 
-- The T2 weapon block works. In 3.67 h all 15 configured weapon skills
-  except one moved (9–15/34), both masteries reached 28/34 and Perception 26/34
-  via HUNT; 10.4 ranks total. **Confirmed.**
-- **Light Thrown did not learn at all (0/34)** although configured and
-  scheduled, and `exp skill LT` stayed 0/34 immediately after a `whip`
-  round. The `whip` override does not train Light Thrown. **Confirmed.**
-- Defenses barely moved on gigantic lachmates (Shield 1/34, Parry 1/34,
-  Evasion +0.01, armors ≤3/34): creature level 80 is too low for 560–670
-  rank defenses. Weapons at ~495–530 still learn there. **Confirmed
-  (observation), Inferred (cause).**
-- 24 of 52 observed skills are not scheduled by any enabled block. Town,
-  magic and crafting training are unconfigured or unverified, not merely
-  disabled. **Confirmed.**
-- **Circle 141 is blocked by Empathy alone** (`EXP CIRCLE`), which only the
-  disabled town block trains. **Confirmed.**
-- TDP mechanics changed on 2026-08-13 and `TDP INFO` (2026-12-01) confirms
-  the per-skillset pool model to within 0.2 % per pool. For an Empath only
-  **2 weapon skills (Parry Ability + Small Blunt)** and **2 armor skills
-  (Shield + Light Armor)** earn TDPs; Magic counts 6, Survival 5, Lore 5.
-  Thirteen of the fifteen rotated weapons earn no TDPs. **Confirmed.**
-- `Zovos-t2.yaml` is installed outside the repository's managed-file
-  manifest, and README/architecture/roadmap still say no automation is
-  enabled. **Confirmed.**
+- **The brief's historical ranks do not all match the dump.** The highest
+  weapon is Small Blunt at 530 (not 850) and the highest armor skill is
+  Shield Usage at 613 (not 730). The rest agree to within a rank: Empathy
+  841, Arcana 790, Life Magic 775, Tactics 751, Evasion 670, Shield 613,
+  Parry 559 and Staves 495. **Confirmed.**
+- **All 52 skills are classified.** With the profile as audited: 28 explicitly
+  scheduled, 13 trained indirectly, 3 not covered (First Aid, Locksmithing,
+  Stealth), 5 not worth prioritizing, 3 manual. "Not scheduled" in the
+  earlier audit was never "not trained": Arcana, Life Magic, defenses,
+  armor and masteries learn as side effects. **Confirmed (classification).**
+- **T2 can be held forever by one block.** Above 450 Athletics the
+  `athletics` script repeats its climb until Athletics gains; if the climb
+  stops teaching, it never returns and T2 waits. Nothing in T2 skips a block
+  that never teaches, and the weapon block has no cooldown at all.
+  **Confirmed (code).**
+- **`start: 32` is right and must not be raised.** It equals hunting-buddy's
+  stop threshold. Above it, T2 would start hunts that end at once, in a
+  loop. In practice fifteen weapons never all reach 32, so the hunt always
+  runs its full 30 minutes whenever no town block is due. **Confirmed (code).**
+- **Lachmates no longer teach defenses**, and weapons are close to the same
+  ceiling: Elanthipedia lists them at level 80 with a 350–550 range. Evasion
+  (670), Shield (613) and Parry (559) are all above it and barely moved;
+  weapons are 493–530. **Confirmed (observation), Inferred (cause).**
+- **Four armor types are worn at once**, which Elanthipedia says adds
+  maneuvering hindrance for every extra type. Chain Armor learned most
+  (+0.40 ranks) but sits 6 ranks short of counting for Armor TDPs.
+  **Confirmed (all four armor skills gained ranks); armor class of each
+  piece Requires Live Verification.**
+- **Every weapon threshold for the five Empath titles is already met**
+  (edged 519 ≥ 400, blunt 530 ≥ 500). What is unknown is stats and favors.
+  **Confirmed against the Elanthipedia title pages; the game's TITLE list
+  Requires Live Verification.**
+- **Guardian Spirit's aggressive order is in the shared profile**, so every
+  hunt profile inherits it, and it is sent whether or not a warrior arrived.
+  Since the install the `t2` hunt sets its own order instead; the shared
+  file still carries the old one for any other profile. **Confirmed (code).**
+- **A controlled shutdown does not strand the character**: hunting-buddy
+  returns to the safe room itself before T2 regains control. The earlier
+  audit said otherwise. **Confirmed (code).**
+
+What was built in response (tested offline only):
+
+| Need | Change |
+| --- | --- |
+| See what each block teaches | `zovos-train.lic` records rank, percent and learning state before and after every block; `training_audit.rb blocks` summarizes the log |
+| Stop a dead block monopolizing T2 | `zovos-train` skips a block for 30 minutes after three runs with no progress, and `max=` puts a time limit on every town block |
+| Stay safe between blocks | `zovos-train` will not start a block while bleeding, stunned, dead or under `health_threshold`, and asks T2 to shut down |
+| Parry and Chain first | `priority_defense: Parry Ability`; a policy file and `training_audit.rb plan` that check armor, defenses and priorities against real ranks |
+| Weapons and titles | `priority_weapons: [Staves, Small Blunt]`; `training_audit.rb titles` |
+| Guardian Spirit safeguards | aggressive order moved to the reviewed hunt profile and sent with `command:`; `zovos-guardian.lic` watches the warrior |
+| Locksmithing | a drafted block, switched off until a training box is confirmed |
+
+`Zovos-t2.yaml`, `zovos-train.lic` and `zovos-guardian.lic` were installed
+on 2026-12-02 after this audit, with Lich and Genie closed; none has run in
+game yet. The one change to the shared `Zovos-setup.yaml` is still staged in
+[`profiles/proposed/`](../profiles/proposed/), because that file belongs to
+the deploy tool. See [section 8](#8-recommended-configuration-changes).
 
 ## 2. Repository audit findings
 
 | Finding | Tag | Detail |
 | --- | --- | --- |
-| Deploy tooling does not manage the T2 profile | Confirmed | `tools/RuntimeFiles.ps1` specs cover only `Zovos-setup.yaml` and `zovos-status.lic`. `Zovos-t2.yaml` was copied by hand with ad-hoc backups in `.local\backups`, so `status.ps1` cannot detect drift in it. |
-| Stale "nothing enabled" statements | Confirmed | `README.md`, `docs/architecture.md`, `docs/roadmap.md`, `docs/combat-empath.md` and `docs/character.md` describe a defaults-only setup. A construct hunt has been live since 2026-12-01. Updated where cheap; the roadmap gates remain valid. |
-| `check_yaml.rb` limits `Zovos-setup.yaml` to reviewed keys | Confirmed | Since 2026-12-01 the starter profile carries the worn cambrinth staff, the healing waggle sets (`healing`, `healme`, `vh`) and the Guardian Spirit buff, because plain `,healme`, `,healer` and `,buff` read only that file and every hunt profile inherits it. It still has no `training_list`, so plain `,t2` idles — `,t2 t2` is required. |
-| Upstream pins vs installed copies | Requires Live Verification | `docs/upstream-reference.md` pins DR-Scripts `3f9f78a`; the installed `validate.lic` has a `warn_unknown_keys` check and `t2.lic` has `t2_no_kill`, which suggest a newer tree. This audit used the **installed** files as the source of truth. Run `;lich5-update --sync=dr-scripts` status checks manually before relying on the pins. |
-| `t2_after_shutdown: []` overrides base `gosafe`/`sell-loot` | Confirmed | Intended for first trials, but a controlled `$T2.shutdown` leaves the character in the hunting area. Document or re-enable `gosafe` after the return route is verified. |
-| No test covered profiles until now | Confirmed | `tests/unit/status_test.rb` only tests the status script. `tests/unit/training_audit_test.rb` now covers parsing, coverage, scheduling conflicts, comparison, TDP assumptions and ownership checks (21 tests, 324 assertions). |
-| Training plan claimed WHIP trains Light Thrown | Confirmed (wrong) | Observation contradicts it; corrected in `docs/training-plan.md`. |
+| Deploy tooling manages two files | Confirmed | `tools/RuntimeFiles.ps1` covers `Zovos-setup.yaml` and `zovos-status.lic`. `Zovos-t2.yaml`, `zovos-titles.lic` and now `zovos-train.lic` and `zovos-guardian.lic` are copied by hand, so `status.ps1` cannot see drift in them. |
+| Installed files match the repository | Confirmed | The installed `Zovos-setup.yaml`, `Zovos-t2.yaml`, `zovos-status.lic`, `zovos-titles.lic`, `zovos-train.lic` and `zovos-guardian.lic` are byte-identical to the repository copies (SHA-256, 2026-12-02 19:31Z). The previous `Zovos-t2.yaml` is in `.local\backups\manual-t2-20261202T193144401Z-14cffaba`. |
+| Upstream pins are older than the installed tree | Confirmed | `docs/upstream-reference.md` pins DR-Scripts `3f9f78a`; the installed `t2.lic` has `t2_no_kill` and `validate.lic` has `warn_unknown_keys`. This audit used the installed files. |
+| Existing automation was reused | Confirmed | T2, hunting-buddy, combat-trainer and the per-skill trainers stay in charge. No scheduler was added: `zovos-train` is started by T2 like any block script and starts exactly one script. |
+| Upstream already detects dead weapons and spells | Confirmed (code) | `combat_trainer_gain_check` (off by default, upstream suggests 5) drops a weapon that stops gaining; `combat_trainer_magic_gain_check: 3` (base default, on) drops `cast_only_to_train` spells, which covers Strange Arrow and Lethargy. |
+| No test covered profiles or scheduling | Confirmed | Now covered: see [testing](#testing). |
+| Earlier audit said shutdown strands the character | Confirmed (wrong) | hunting-buddy walks to `safe_room` at the end of every run (`hunting-buddy.lic` 371–372). |
 
 ## 3. Skill coverage matrix
 
-Ranks and mindstates are the 17:12Z capture (after the hunt). "Δ" is ranks
-gained in the 3.67 h window. Schedule refers to the working
-`profiles/Zovos-t2.yaml`. The town block is `start: 0` (disabled).
+Ranks and learning states are the 17:12Z capture. Δ is ranks gained in the
+3.67 h weapon hunt before it (10.4 ranks in total). Classes are for the
+profile installed on 2026-12-02; before it, Locksmithing was "Not covered".
+Regenerate with `training_audit.rb plan`.
 
-### Weapon (Empath tertiary; TDP pool counts top 2: Parry Ability + Small Blunt)
+Classes: **S** explicitly scheduled · **I** trained indirectly · **D**
+available but disabled · **N** not covered · **W** not currently worth
+prioritizing · **M** requires manual or supervised training.
 
-| Skill | Rank | Mind | Δ | Trainer | Coverage | Tag |
+### Lore (Empath primary) and the guild skill
+
+| Skill | Rank | Mind | Δ | Class | Trained by | Tag |
 | --- | --- | --- | --- | --- | --- | --- |
-| Small Blunt | 530 | 15 | +0.47 | combat-trainer (Damaris mace) | configured, scheduled | Confirmed |
-| Light Thrown | 528 | **0** | **0.00** | combat-trainer (leather whip, `whip` override) | configured, **not learning** | Confirmed (override does not teach LT) |
-| Offhand Weapon | 524 | 9 | +0.45 | combat-trainer (throwing club) | configured, scheduled | Confirmed (after selector fix) |
-| Brawling | 521 | 10 | +0.51 | combat-trainer (unarmed) | configured; lachmates resist impact | Confirmed |
-| Small Edged | 519 | 10 | +0.43 | combat-trainer (sickle) | configured, scheduled | Confirmed |
-| Crossbow | 496 | 12 | +0.46 | combat-trainer (wyndwood crossbow) | configured, scheduled | Confirmed |
-| Large Blunt | 495 | 11 | +0.44 | combat-trainer (hhr'ata) | configured, scheduled | Confirmed |
-| Twohanded Edged | 495 | 10 | +0.44 | combat-trainer (flamberge) | configured, scheduled | Confirmed |
-| Slings | 495 | 10 | +0.54 | combat-trainer (slingshot) | configured, scheduled | Confirmed |
-| Staves | 495 | 9 | +0.51 | combat-trainer (Damaris quarterstaff) | configured, scheduled | Confirmed |
-| Polearms | 495 | 9 | +0.52 | combat-trainer (glaive) | configured, scheduled | Confirmed |
-| Large Edged | 494 | 11 | +0.53 | combat-trainer (dagesse) | configured, scheduled | Confirmed |
-| Twohanded Blunt | 494 | 11 | +0.52 | combat-trainer (akabo) | configured, scheduled | Confirmed |
-| Bow | 494 | 12 | +0.53 | combat-trainer (Damaris shortbow) | configured, scheduled | Confirmed |
-| Heavy Thrown | 493 | 11 | +0.46 | combat-trainer (meteor hammer, `whip` override) | configured, scheduled | Confirmed |
-| Parry Ability | 559 | 1 | +0.37 | combat-trainer (indirect) | indirect; too-weak target | Confirmed |
-| Melee Mastery | 512 | 28 | +0.52 | combat-trainer (indirect) | indirect | Confirmed |
-| Missile Mastery | 509 | 28 | +0.47 | combat-trainer (indirect) | indirect | Confirmed |
+| Empathy | 841 | 0 | +0.00 | S | `attunement health` walk (first block); `Perc Health` in the hunt | Requires Live Verification |
+| Tactics | 751 | 0 | +0.00 | S | combat-trainer `Tactics` ability | Inferred |
+| Appraisal | 749 | 0 | +0.00 | S | `appraisal` (art gallery) | Requires Live Verification |
+| Scholarship | 683 | 0 | +0.00 | S | `study-art scholarship` | Requires Live Verification |
+| Performance | 592 | 0 | +0.00 | I | `study-art` starts `performance`; teaches only with a worn instrument | Requires Live Verification |
+| Engineering | 503 | 0 | +0.00 | M | work orders: materials, tools, approval | — |
+| Outfitting | 217 | 0 | +0.00 | W | far below the counted Lore skills | — |
+| Enchanting | 144 | 0 | +0.00 | W | as above | — |
+| Forging | 144 | 0 | +0.00 | W | as above | — |
+| Alchemy | 130 | 0 | +0.00 | W | as above | — |
 
-### Armor (Empath tertiary; TDP pool counts top 2: Shield Usage + Light Armor)
+### Magic (Empath secondary)
 
-| Skill | Rank | Mind | Δ | Trainer | Coverage | Tag |
+| Skill | Rank | Mind | Δ | Class | Trained by | Tag |
 | --- | --- | --- | --- | --- | --- | --- |
-| Shield Usage | 613 | 1 | +0.25 | combat-trainer (indirect, leather shield) | indirect; too-weak target | Confirmed |
-| Light Armor | 609 | 0 | +0.09 | combat-trainer (indirect, leather helm) | indirect | Confirmed |
-| Chain Armor | 604 | 3 | +0.40 | combat-trainer (indirect, hauberk) | indirect | Confirmed |
-| Defending | 596 | 0 | +0.26 | combat-trainer (indirect) | indirect | Confirmed |
-| Brigandine | 595 | 0 | +0.08 | combat-trainer (indirect, gloves) | indirect | Confirmed |
-| Plate Armor | 587 | 0 | +0.07 | combat-trainer (indirect, plate mask) | indirect | Confirmed |
+| Arcana | 790 | 0 | +0.01 | I | every non-cyclic `use_auto_mana` cast charges the worn staff | Inferred |
+| Life Magic | 775 | 0 | +0.00 | I | every Life spell cast, in town and in the hunt | Inferred |
+| Targeted Magic | 660 | 0 | +0.00 | S | Strange Arrow; Guardian Spirit's warrior | Inferred |
+| Attunement | 655 | 0 | +0.00 | S | `attunement` power walk | Requires Live Verification |
+| Debilitation | 642 | 0 | +0.00 | S | Lethargy in the hunt | Requires Live Verification |
+| Augmentation | 592 | 0 | +0.00 | S | Refresh: `magic-training` and the hunt | Inferred |
+| Warding | 579 | 0 | +0.00 | S | Manifest Force: as above | Inferred |
+| Utility | 572 | 0 | +0.00 | S | Blood Staunching: as above | Inferred |
+| Sorcery | 228 | 0 | +0.00 | M | backlash and justice; restricted for Empath circles | — |
 
-### Magic (Empath secondary; TDP pool counts top 6, Life Magic excluded)
+### Survival (Empath secondary)
 
-| Skill | Rank | Trainer | Coverage | Needs | Tag |
-| --- | --- | --- | --- | --- | --- |
-| Arcana | 790 | crossing-training (`use_research`) | available, unconfigured | research settings | Inferred |
-| Life Magic | 776 | any Life cast (indirect); research | unconfigured | a working spell block | Inferred |
-| Targeted Magic | 660 | combat-trainer `offensive_spells` | unconfigured | construct target; spell list | Requires Live Verification |
-| Attunement | 655 | crossing-training (`attunement` walk) | listed, block disabled | Crossing attunement rooms | Inferred |
-| Debilitation | 642 | combat-trainer `offensive_spells`; crossing-training `training_spells` | unconfigured | verified non-damaging or construct target | Requires Live Verification |
-| Augmentation | 592 | magic-training `training_spells` | unconfigured | known spell, mana, `magic_training_room` | Inferred |
-| Warding | 579 | magic-training `training_spells` | unconfigured | as above | Inferred |
-| Utility | 572 | magic-training `training_spells` | unconfigured | as above | Inferred |
-| Sorcery | 228 | magic-training / crossing-training | unconfigured | runestone or cross-realm spell; justice | Requires Live Verification |
+| Skill | Rank | Mind | Δ | Class | Trained by | Tag |
+| --- | --- | --- | --- | --- | --- | --- |
+| Evasion | 670 | 0 | +0.01 | I | combat-trainer; lachmates too low | Confirmed |
+| First Aid | 652 | 0 | +0.00 | N | `first-aid` needs an owned compendium or textbook | — |
+| Locksmithing | 646 | 0 | +0.00 | D | drafted `locksmithing` block, `start: 0` | Requires Live Verification |
+| Athletics | 614 | 1 | +0.25 | S | `athletics` (Arthelun rocks climbing practice) | Requires Live Verification |
+| Stealth | 583 | 0 | +0.00 | N | no block; combat-trainer's stealth attacks are off | — |
+| Skinning | 578 | 0 | +0.00 | W | lachmates are not skinnable | Confirmed |
+| Perception | 553 | 26 | +0.81 | S | combat-trainer `Hunt` ability | Confirmed |
+| Thievery | 489 | 0 | +0.00 | M | fines and jail; restricted for Empath circles | — |
+| Outdoorsmanship | 402 | 0 | +0.00 | S | `outdoorsmanship` collecting | Requires Live Verification |
 
-### Survival (Empath secondary; TDP pool counts top 5)
+### Weapon (Empath tertiary)
 
-| Skill | Rank | Trainer | Coverage | Needs | Tag |
-| --- | --- | --- | --- | --- | --- |
-| Evasion | 670 | combat-trainer (indirect) | indirect; +0.01 only | harder target | Confirmed |
-| First Aid | 652 | crossing-training | listed, block disabled | compendium/bandages or faskinner | Inferred |
-| Locksmithing | 646 | crossing-training; `locksmithing`/`pick` | unconfigured | training boxes, `lockpick_room_id` | Requires Live Verification |
-| Athletics | 614 | crossing-training | listed, block disabled; +0.25 observed incidentally | climb route | Inferred |
-| Stealth | 583 | crossing-training | unconfigured | hide/stalk area | Inferred |
-| Skinning | 578 | combat-trainer `skinning.skin` | off; lachmates not skinnable | skinnable construct, knife | Inferred |
-| Perception | 553 | combat-trainer HUNT (base `training_abilities`); crossing-training | configured via base default; 26/34 | — | Confirmed |
-| Thievery | 489 | crossing-training (stealing) | unconfigured | separate approval; legal risk | Requires Live Verification |
-| Outdoorsmanship | 402 | crossing-training | listed, block disabled | forage area | Inferred |
+| Skill | Rank | Mind | Δ | Class | Trained by | Tag |
+| --- | --- | --- | --- | --- | --- | --- |
+| Parry Ability | 559 | 1 | +0.37 | I | combat-trainer, while a melee weapon is held | Confirmed |
+| Small Blunt | 530 | 15 | +0.47 | S | Damaris mace | Confirmed |
+| Light Thrown | 528 | 0 | +0.00 | S | throwing club since the evening of 2026-12-01 | Requires Live Verification |
+| Offhand Weapon | 524 | 9 | +0.45 | S | throwing club | Confirmed |
+| Brawling | 521 | 10 | +0.51 | S | unarmed | Confirmed |
+| Small Edged | 519 | 10 | +0.43 | S | sickle | Confirmed |
+| Melee Mastery | 512 | 28 | +0.52 | I | melee attacks | Confirmed |
+| Missile Mastery | 509 | 28 | +0.47 | I | ranged attacks | Confirmed |
+| Crossbow | 496 | 12 | +0.46 | S | wyndwood crossbow | Confirmed |
+| Twohanded Edged | 495 | 10 | +0.44 | S | glaes flamberge | Confirmed |
+| Staves | 495 | 9 | +0.51 | S | Damaris quarterstaff | Confirmed |
+| Slings | 495 | 10 | +0.54 | S | finivire slingshot | Confirmed |
+| Polearms | 495 | 9 | +0.52 | S | lifesculpted glaive | Confirmed |
+| Large Blunt | 495 | 11 | +0.44 | S | ka'hurst hhr'ata | Confirmed |
+| Large Edged | 494 | 11 | +0.53 | S | steel dagesse | Confirmed |
+| Twohanded Blunt | 494 | 11 | +0.52 | S | lifesculpted akabo | Confirmed |
+| Bow | 494 | 12 | +0.53 | S | Damaris shortbow | Confirmed |
+| Heavy Thrown | 493 | 11 | +0.46 | S | meteor hammer | Confirmed |
 
-### Lore (Empath primary; TDP pool counts top 5) and guild skill
+### Armor (Empath tertiary)
 
-| Skill | Rank | Trainer | Coverage | Needs | Tag |
-| --- | --- | --- | --- | --- | --- |
-| Empathy | 841 | crossing-training (`perceive_health_rooms`) | listed, block disabled; **sole circle-141 requirement** | gate (841+655)/2 ≥ 75 passes | Confirmed (requirement), Inferred (trainer) |
-| Tactics | 751 | combat-trainer `training_abilities.Tactics` | unconfigured | non-damaging circle/bob/weave | Inferred |
-| Appraisal | 749 | crossing-training | listed, block disabled | `appraisal_training` items | Inferred |
-| Scholarship | 684 | crossing-training | listed, block disabled | study book | Inferred |
-| Performance | 593 | crossing-training | listed, block disabled | **no instrument seen** | Requires Live Verification |
-| Engineering | 503 | crossing-training work orders | unconfigured | tools, materials, approval | Requires Live Verification |
-| Outfitting | 218 | crossing-training work orders | unconfigured | as above | Requires Live Verification |
-| Forging | 145 | crossing-training work orders | unconfigured | as above | Requires Live Verification |
-| Enchanting | 145 | crossing-training work orders | unconfigured | as above | Requires Live Verification |
-| Alchemy | 130 | crossing-training work orders | unconfigured | as above | Requires Live Verification |
+| Skill | Rank | Mind | Δ | Class | Trained by | Tag |
+| --- | --- | --- | --- | --- | --- | --- |
+| Shield Usage | 613 | 1 | +0.25 | I | worn shield | Confirmed |
+| Light Armor | 609 | 0 | +0.09 | I | a worn piece of that type | Confirmed |
+| Chain Armor | 604 | 3 | +0.40 | I | as above | Confirmed |
+| Defending | 596 | 0 | +0.26 | I | all defensive contests | Confirmed |
+| Brigandine | 595 | 0 | +0.08 | I | a worn piece of that type | Confirmed |
+| Plate Armor | 587 | 0 | +0.07 | I | as above | Confirmed |
 
-Coverage totals (with inherited base defaults included): 24 configured,
-10 indirect, 18 available-but-unconfigured, 0 unsupported. Every observed
-skill has a known DR-Scripts owner; none needs a custom trainer.
+## 4. Gaps
 
-## 4. Missing training categories
-
-1. **All non-combat training.** The town block is disabled and unverified;
-   magic-training is not configured at all. Magic, Lore and Survival are
-   Zovos's primary/secondary skillsets and currently gain nothing from T2.
-2. **Defense/armor at level.** The lachmate hunt does not challenge 560–670
-   rank defenses. A harder construct is needed for Shield, Parry, Evasion,
-   Defending and armors (candidate: ashu hhinvi, 500–700, Muspar'i — see
-   `docs/training-plan.md`).
-3. **Light Thrown** (configured but not learning), **Skinning** (target not
-   skinnable), **Tactics** (ability not enabled).
-4. **Crafting disciplines** need tools, materials and separate approval.
-5. **Healing others, Empathy manipulation**: manual only by project rule;
-   not scheduled. Guardian Spirit is script-cast in every hunt since
-   2026-12-01 by operator decision (see `docs/combat-empath.md`).
+1. **Defenses** (Evasion, Shield, Parry) and Tactics get nothing useful from
+   lachmates. See [section 6](#6-combat-findings).
+2. **First Aid** and **Stealth** have no trainer. Both are counted for
+   Survival TDPs. First Aid needs a compendium or textbook that has not been
+   confirmed; Stealth would need combat-trainer's stealth attacks or a town
+   routine, neither reviewed.
+3. **Locksmithing** had no trainer in the audited profile. Burglary is the
+   only locksmithing-related hook in T2 (`t2_burgle_every_block: false`);
+   it is breaking and entering, and stays off. A finite `locksmithing`
+   block is drafted but off: it needs an owned daily training box named in
+   `training_box_list`, `pick_live_boxes: false` and lockpicks on a ring.
+4. **Performance** learns only if an instrument is worn; none has been seen.
+5. **Targeted Magic and Debilitation** are cast at lachmates whose range
+   tops out at 550, below both skills. combat-trainer's
+   `combat_trainer_magic_gain_check` stops casting a `cast_only_to_train`
+   spell after three casts with no gain, so mana is not wasted for long.
+   Guardian Spirit's warrior is then the only Targeted Magic source.
+6. **Nothing after 17:12Z on 2026-12-01 has been measured.** That includes
+   all nine town blocks, combat magic, Guardian Spirit and the Light Thrown
+   fix.
 
 ## 5. T2 scheduling findings
 
+From the installed `t2.lic`, `hunting-buddy.lic` and the trainer scripts.
+
 | Finding | Tag |
 | --- | --- |
-| Scan order and `start` semantics: blocks are scanned top to bottom each loop; an array `skill` block is skipped only when **all** listed skills are ≥ `start`; the first eligible block runs and the scan restarts (`t2.lic` 69–104). With 15 weapons at `start: 32`, the hunt block is eligible until every weapon is ≥32, so the town block (even if enabled) would almost never run while weapons lag. | Confirmed |
-| `start: 32` matches base `stop_on_high_threshold: 32`, so hunting-buddy's stop condition and T2's eligibility agree. Each hunt is also capped at 30 min, after which T2 rescans and relaunches in place (no extra ferry). | Confirmed |
-| Child ownership is clean: T2 kills only scripts it launched (`stop_launched_scripts`, honoring `t2_no_kill`), hunting-buddy stops combat-trainer on exit (`hunting-buddy.lic` 57). No block starts both hunting-buddy and combat-trainer (the audit tool errors on that). | Confirmed |
-| No back-off on child failure: if hunting-buddy exits early (missing fare, unreachable zone), T2 rescans immediately and relaunches. Only "nothing eligible" sleeps 60 s. Attended operation is the mitigation. | Confirmed |
-| Repeated low-yield cycles: combat-trainer rotates all 15 weapons in each 30-min hunt (~2 min each). Light Thrown consumes a slice with zero gain; Brawling learns slowly (impact-resisted). | Confirmed |
-| Suffix confusion: plain `,t2` loads only `Zovos-setup.yaml` (no `training_list`) and idles with avoid/awaken side effects from base defaults. Always `,t2 t2`. | Confirmed |
-| `exp_timers` cooldowns are unused at T2 level; fine for a single hunt block, needed once town skills with long cooldowns (Locksmithing 600 s, First Aid 400 s) are added. | Inferred |
-| crossing-training's own cap is `crossing_training_max_threshold: 28`, lower than T2's 32; a town block with `start: 32` would be re-entered repeatedly for skills parked at 28–31. Use `start: 28` for town blocks or raise the cap. | Confirmed (code), Inferred (effect) |
-| `crossing-training` never exits: its main loop idles when skills are capped and only stops on an external `stop` call (lines 75–90). T2 waits for each child to finish (`execute_actions`), so a T2 block that starts it would hang T2 for good. Since 2026-12-01 the profile uses one terminating script per town skill instead, each with an `exp_timers` cooldown. | Confirmed (code) |
+| T2 runs the first block, top to bottom, with a skill below `start` and no active cooldown, waits for its scripts to exit, then rescans from the top. A block with a list of skills is eligible while **any** of them is below `start`. | Confirmed |
+| Only a block whose `skill` is one name found in `exp_timers` has a cooldown (`has_cooldown?` looks the raw value up). A block with a list of skills never has one. The weapon block must stay last, or it would starve everything after it. | Confirmed |
+| Learning state is 0–34 (`DRSkill.getxp`). `start: 32` equals `stop_on_high_threshold` (base 32): hunting-buddy ends a hunt when **all** `stop_on` skills reach 32, or after 30 minutes. A higher `start` would let T2 start hunts that end at once. | Confirmed |
+| Nine of the ten scripts are finite. `attunement` stops at its room limit, `outdoorsmanship` at its attempt count, `study-art` and `appraisal` after one gallery pass (7 rooms, 34 works), `magic-training` after its minutes, `hunting-buddy` at its duration. | Confirmed |
+| **`athletics` is not certain to end.** Above 450 ranks it runs `climb_practice`, which loops `until done_training?` (+15 learning states or 29/34) with no attempt limit. Zovos has 614 ranks. | Confirmed |
+| A block that ends below `start` is retried after its cooldown, forever. Three ten-minute `magic-training` blocks with fifteen-minute cooldowns alone can fill the schedule if they stop teaching. | Confirmed |
+| If hunting-buddy exits early (no fare, bleeding, unreachable zone) T2 restarts it at once, since the weapon block has no cooldown. While bleeding this means a walk to the estate and back, repeatedly. | Confirmed |
+| T2 kills only scripts it started; hunting-buddy stops combat-trainer and its `during` scripts on exit; T2, hunting-buddy and combat-trainer each release cyclic spells on exit. | Confirmed |
+| A script T2 cannot find is skipped with an error, and the scan repeats. For the weapon block that is a tight loop of errors, so **the profile must be installed together with `zovos-train.lic`**. | Confirmed |
+| `priority_weapons` only breaks ties among weapons at the same learning state (`sort_by_rate_then_rank`). It is not a weight. | Confirmed |
 
-## 6. Combat Empath concerns
+`zovos-train` closes these: it gives every town block a time limit, backs a
+block off after three runs with no measurable progress, waits a minute
+instead of returning at once when a cooldown-less block does not run, and
+refuses to start a block while the character is hurt. `training_audit.rb`
+reports each of the conditions above for any profile.
 
-- **Shock and offense.** Direct injury to living targets causes Empathic
-  Shock; constructs lack life essence and are safe; undead need Absolution.
-  `combat-trainer construct` only bypasses the script's own gate — it does
-  not classify targets. The lachmate estate is a single-species construct
-  zone (rooms 16879–16884). **Confirmed (docs/combat-empath.md sources).**
-  Re-verify with `PERCEIVE <creature>` whenever a different creature appears.
-- **Awaken Forest spawn are living** despite looking animated. **Confirmed.**
-- **Defensive training** needs a harder opponent than lachmates; do not
-  compensate by lowering stance. **Inferred.**
-- **TM/Debilitation**: damaging spells are shock-safe only on constructs or
-  absolved undead; Paralysis is documented non-damaging. Nothing is
-  configured. **Confirmed (docs), Requires Live Verification (spell list).**
-- **Healing/Empathy**: crossing-training's Empathy routine walks
-  `perceive_health_rooms` without patient contact; `healme`/`healer` remain
-  manual. Shock status must be confirmed clear before any trial (cassava
-  root `TOUCH` messages, 0–8). **Inferred.**
-- **Guardian Spirit**: no upstream lifecycle control. Since 2026-12-01 the
-  shared profile casts it through `buff_spells` in every hunt and orders the
-  warrior aggressive after each cast (operator decision); targeting, stopping and
-  dismissal stay manual. **Confirmed (code), Requires Live Verification
-  (recast and order behavior).**
-- **Resources**: nothing casts today, so mana/concentration budgets are
-  unmeasured. Record `PERCEIVE`/`INFO` before enabling magic-training.
-  **Requires Live Verification.**
-- **Deaths: 25** on record. Keep `health_threshold: 60` and
-  `stop_hunting_if_bleeding: true` (base) until defenses are tested on a
-  harder target. **Confirmed.**
+### What the block log can and cannot say
+
+Lich exposes rank, percent to the next rank and learning state (0–34) per
+skill. It exposes **no numeric experience**. For each block `zovos-train`
+compares the block's own skills before and after:
+
+| Outcome | Meaning |
+| --- | --- |
+| rank gain | a whole rank was gained |
+| state gain | the learning state rose: the block taught |
+| earned only | the rank fraction rose but the learning state did not: experience was converted, which can come from a pool filled earlier. Not a failure, not proof either |
+| none | no change at all: counts toward the back-off |
+| unknown | the skill was not in Lich's cache, or the block did not run |
+
+"The script ran" is a separate fact (`result`): completed, timed out, failed
+to start, skipped, blocked as unsafe, not owned, or interrupted. Nothing is
+estimated from elapsed time.
+
+## 6. Combat findings
+
+- **Lachmates and defenses.** Gigantic lachmates are level 80 constructs
+  with a 350–550 range (Elanthipedia; the installed zone comment says
+  350–400). Evasion gained 0.01 ranks in 3.67 h, Shield 0.25, Parry 0.37.
+  Changing stance cannot fix a creature that is too low. **Confirmed
+  (observation), Inferred (cause).**
+- **Stance.** With no `priority_defense`, combat-trainer puts 100% in the
+  defense with the lowest learning state, then the lowest rank, so Parry
+  already gets 100% whenever the three are level. `priority_defense: Parry
+  Ability` makes that unconditional when the held weapon can parry. Shield
+  page: experience goes to every defense you are stanced to use. **Confirmed
+  (code).**
+- **Weapon swapping.** Parry works against melee attacks with the weapon in
+  the right hand (Elanthipedia). The base profile stances Bow, Crossbow,
+  Slings and Offhand Weapon as Evasion, Shield, Parry, so Parry gets nothing
+  during those four turns of the fifteen. An arm-worn shield penalizes stick
+  bows (loading and accuracy) but not slings, thrown weapons or crossbows;
+  its protection is reduced by 25%. **Confirmed (references and base.yaml).**
+- **Fast kills.** An aggressive warrior plus fifteen weapons kills quickly,
+  which means fewer attacks to defend against. `dance_threshold` keeps
+  creatures alive for defense training but stops weapon training while it
+  applies, and the warrior would kill them anyway. No change is proposed
+  while the creatures cannot teach defenses. **Inferred.**
+- **A harder hunt.** Ashu hhinvi (constructs, level about 100, 500–700,
+  Muspar'i) would teach Parry (559) and Shield (613). An Elanthipedia note
+  says Evasion soft-caps there around 660, so they would **not** teach
+  Evasion at 670. They swarm up to four and are far from Crossing. No zone
+  was changed. **Requires Live Verification and approval.**
+- **Armor.** Four armor skills gained ranks, so four types are worn; the
+  policy allows two. Which piece is which type and what it covers needs
+  `APPRAISE`; names are not evidence. combat-trainer's `cycle_armors` can
+  swap pieces during a hunt, but only between pieces that are owned.
+  `health_threshold: 60` is unchanged. **Confirmed / Requires Live
+  Verification.**
+- **Guardian Spirit.** combat-trainer casts it only when it is not in the
+  active-spell list, so it is not summoned twice (`check_buffs`). With
+  `command:` it waits up to ten seconds for a warrior in the room, then
+  sends the order with no reply check. Elanthipedia: an aggressive warrior
+  attacks any creature in the room, including other warriors, and attacking
+  another player's creature may give them consent. hunting-buddy only
+  settles in a room with no other player; nothing reacts if one arrives
+  later, which is what `zovos-guardian` reports. **Confirmed (code and
+  reference); reply text and loss behavior Require Live Verification.**
+- **Shock.** combat-trainer attacks only with `construct` set, which the
+  hunt passes. Nothing classifies each target. No cached shock state is
+  exposed to scripts, so `zovos-train` cannot check it. **Confirmed.**
 
 ## 7. TDP findings
 
 Sources: Elanthipedia *Time Development Point* (revision 2026-09-16), the
-official announcement of 2026-08-13 (Lyneya), and Zovos's in-game `TDP INFO`
-on 2026-12-01. The game output settles what the wiki left ambiguous:
+official announcement of 2026-08-13, and Zovos's `TDP INFO` on 2026-12-01.
 
-- Per-skillset pools; counted skills = top X eligible by rank; X for an
-  Empath is **2 / 2 / 6 / 5 / 5** (Armor / Weapon / Magic / Survival / Lore),
-  i.e. guild-required + 1 with a minimum of 2. The wiki chart's Empath row was
-  wrong. **Confirmed.**
-- Reported averages are floored means of the counted skills (Weapon
-  (559+530)/2 → 544; Lore 655.6 → 655). **Confirmed.**
-- Lifetime TDPs per pool ≈ (avg·(avg+1)/2) ÷ 200 × payout with payouts
-  11/11/10/10/10 and 1 for the guild skill: model vs game — Armor 10 283 /
-  10 274, Weapons 8 153 / 8 151, Magic 10 677 / 10 670, Survival 10 033 /
-  10 030, Lore 10 742 / 10 740, Guild 1 770 / 1 770. The 200-point pool and
-  deposit rule are therefore **Confirmed** (test
-  `test_tdp_model_reconciles_with_observed_tdp_info_totals`).
-- Parry Ability counts for Weapons; Defending, masteries, Offhand and Life
-  Magic do not. **Confirmed.**
-- Circling has paid 23 369 TDPs so far and pays 100 + circle through 150;
-  attribute purchases generate none. Zovos has spent 64 915 of 75 604 earned.
-  **Confirmed.**
+- Per-skillset pools; counted skills are the top X eligible by rank; X for
+  an Empath is **2 / 2 / 6 / 5 / 5** (Armor / Weapon / Magic / Survival /
+  Lore). **Confirmed.**
+- Lifetime TDPs per pool ≈ (avg·(avg+1)/2) ÷ 200 × payout, payouts
+  11/11/10/10/10 and 1 for the guild skill; the model reproduces every pool
+  in `TDP INFO` within 0.2%. **Confirmed.**
+- Parry Ability counts for Weapons; Defending, masteries, Offhand Weapon and
+  Life Magic count for nothing. **Confirmed.**
 
-What counts for Zovos today (model in `tools/data/tdp-assumptions.yaml`,
-counted lists identical to `TDP INFO`):
+| Pool | X | Counted skills | Lowest counted |
+| --- | --- | --- | --- |
+| Weapon | 2 | Parry Ability 559, Small Blunt 530 | Small Blunt |
+| Armor | 2 | Shield Usage 613, Light Armor 609 | Light Armor |
+| Magic | 6 | Arcana 790, Targeted Magic 660, Attunement 655, Debilitation 642, Augmentation 592, Warding 579 | Warding |
+| Survival | 5 | Evasion 670, First Aid 652, Locksmithing 646, Athletics 614, Stealth 583 | Stealth |
+| Lore | 5 | Tactics 751, Appraisal 749, Scholarship 683, Performance 592, Engineering 503 | Engineering |
+| Guild | 1 | Empathy 841 | — |
 
-| Pool | X | Counted skills | Average | Lowest counted (cheapest lever) |
-| --- | --- | --- | --- | --- |
-| Weapon | 2 | Parry Ability 559, Small Blunt 530 | 544 | Small Blunt (Parry rises only against harder foes) |
-| Armor | 2 | Shield Usage 613, Light Armor 609 | 611 | Light Armor |
-| Magic | 6 | Arcana 790, TM 660, Attunement 655, Debil 642, Aug 592, Warding 579 | 653 | Warding, then Augmentation |
-| Survival | 5 | Evasion 670, First Aid 652, Locksmithing 646, Athletics 614, Stealth 583 | 633 | Stealth, then Athletics |
-| Lore | 5 | Tactics 751, Appraisal 749, Scholarship 683, Performance 592, Engineering 503 | 655 | Engineering, then Performance |
-| Guild | 1 | Empathy 841 | 841 | Empathy (1 TDP per fill; also the circle blocker) |
+What follows for the goals:
 
-Implications (Inferred from the confirmed rules):
-
-1. **The weapon rotation is TDP-inefficient.** Thirteen of fifteen rotated
-   weapons add nothing to TDPs; only Small Blunt (and Parry, which needs
-   harder opponents) move the Weapon pool. Light Thrown (528) and Brawling
-   (521) would displace Small Blunt only after overtaking it, and Light
-   Thrown is not learning at all. The rotation is a breadth choice, not a
-   TDP one.
-2. **Cheapest TDPs sit in the lowest counted skill of each pool.** The next
-   rank costs 200 + rank bits (Experience page) and every counted skill moves
-   the average equally, so Engineering (503) buys Lore TDPs for about two
-   thirds of Tactics' bit cost, Warding/Augmentation are the cheapest Magic
-   TDPs, Stealth/Athletics the cheapest Survival TDPs, and Light Armor the
-   cheapest Armor TDPs — all currently untrained.
-3. **Armor TDPs**: wear light armor where hits land; Chain/Brig/Plate pieces
-   earn nothing toward TDPs (they still count for defense).
-4. **Circling** is worth 241 TDPs at circle 141 and requires only Empathy;
-   it stops after 150.
-5. **Measured rate**: 10.4 ranks in 3.67 h across 29 moving skills produced
-   no whole-number change in any counted average, so both the model and
-   the game agree on ~0 TDPs for the window (`TDP INFO` total unchanged at
-   10 689 available). Capture the TDP line in every snapshot.
-6. **Rested experience**: 2:54 h stored, 3:27 h usable this cycle. REXP
-   triples rank conversion while draining; spend it on Lore/Magic (primary/
-   secondary pools) rather than tertiary weapons.
-
-No optimization weights were invented. The tool reports observed TDP deltas
-and model estimates side by side and refuses to estimate when `usable` is
-false or a pool has fewer than X observed skills.
+1. **Parry is both the priority defense and half of the Weapon pool.** It
+   needs a creature that teaches it.
+2. **Small Blunt is the only weapon that earns TDPs.** Staves at 495 would
+   have to pass it to count.
+3. **Chain Armor earns no TDPs until it passes Light Armor** (6 ranks).
+   After that, prioritizing Chain and earning Armor TDPs are the same thing.
+4. **Four counted skills have no trainer**: Stealth and Engineering (the
+   lowest counted in their pools), First Aid and Locksmithing.
+5. **Circle 141** needs Empathy; circlecheck's table puts it at 847 ranks
+   (6 to go), 7 more per circle through 150. `EXP CIRCLE` named Empathy but
+   not the number. Circling pays 241 TDPs at 141.
 
 ## 8. Recommended configuration changes
 
-All use supported DR-Scripts keys. The candidate file is
-`profiles/proposed/Zovos-t2.yaml` (not deployed; new blocks `start: 0`).
+Each uses a key or script behavior read in the installed copies. Rows 1–4
+and 6–8, and the hunt-file half of row 5, are in `profiles/Zovos-t2.yaml`
+and were **installed on 2026-12-02**. The shared-file half of row 5 is
+still staged in `profiles/proposed/Zovos-setup.yaml`.
 
-| # | Change | Why | Tag |
+| # | Change | Why | First attended run |
 | --- | --- | --- | --- |
-| 1 | Fix Light Thrown: drop the `whip` override and train it by throwing a Light Thrown item. **Applied to the live profile 2026-12-01**: the weighted haralun throwing club (catalogued Light Thrown \ Light Blunt, already in `gear`) is thrown; combat-trainer retrieves thrown weapons. | Zero-yield slice every cycle; `whip` on the whip confirmed not to teach LT. | Applied; club retrieval and LT mindstate to confirm next cycle |
-| 2 | Enable Empathy training first: a tool-free town block (Athletics, Attunement, Empathy, Perception) via crossing-training at `start: 28`. | Empathy is the only circle-141 requirement and the guild TDP pool. | Inferred; one attended walk needed |
-| 3 | Add a Self-magic block: `magic-training` with `training_spells` for Warding/Augmentation/Utility from a verified `SPELLS` listing; `start: 28`. | Warding (579) and Augmentation (592) are the two lowest counted Magic skills — cheapest Magic TDPs. | Inferred |
-| 4 | Tool-dependent town skills (Appraisal, First Aid, Outdoorsmanship, Scholarship) after their items are confirmed; drop Performance until an instrument exists. | crossing-training removes unservable skills at runtime but wastes a cycle doing so. | Requires Live Verification |
-| 5 | Order blocks magic → town → weapons, weapons last at `start: 32`. | First eligible block wins; otherwise 15 lagging weapons starve everything else. | Confirmed (semantics) |
-| 6 | Add `training_abilities: {Hunt: 80, Tactics: 30}` after one attended check that circle/bob/weave do not trigger shock. | Tactics 751 is the top counted Lore skill; non-damaging. | Requires Live Verification |
-| 7 | Second hunt for defenses: `ashu_hhinvi` (zone exists, 500–700) once route, exits and a `PERCEIVE` check are done; keep lachmates for weapons. Wear light armor where hits land. | Parry, Shield and Light Armor are the counted tertiary skills and are flat on level-80 lachmates. | Requires Live Verification |
-| 8 | Manage `Zovos-t2.yaml` with `tools/RuntimeFiles.ps1` (add a `t2` spec) so drift is detectable; stop hand-copying. | Ownership and backup guarantees currently exclude the only active profile. | Confirmed |
-| 9 | Re-enable `t2_after_shutdown: [gosafe]` once the return route is verified. | Controlled shutdown should not strand the character. | Requires Live Verification |
-| 10 | Always capture `EXP ALL` **with** the TDP line (and `TDP INFO` periodically) before and after sessions; import with `--captured-utc`. | Enables observed-vs-estimated TDP tracking. | Confirmed |
-| 11 | Optional TDP-focused weapon suffix (e.g. `Zovos-tdp.yaml`): `weapon_training` limited to Small Blunt (+ Offhand for breadth) with the same gear, used when TDPs matter more than breadth. | Only Small Blunt feeds Weapon TDPs; each skill has its own experience pool so fewer weapons means more time per counted skill. | Inferred |
+| 1 | Run every block as `zovos-train t2 [max=N] <script>` | Record what each block teaches; back off dead blocks; refuse to start when hurt | Install the script with the profile; watch one block of each kind |
+| 2 | `max=` on every town block (15–30 min) | `athletics` can loop forever; a stuck walk would too | Confirm no block needs longer than its limit |
+| 3 | `priority_defense: Parry Ability` | Parry is the lowest defense and counted for Weapon TDPs | Watch stance changes in one hunt |
+| 4 | `priority_weapons: [Staves, Small Blunt]` | Tie-breaker toward the two primaries | None; it changes order only |
+| 5 | Guardian Spirit: no order in the shared file; `command: warrior to behavior aggressive` in the t2 file; `during: [zovos-guardian]` | Aggression only in the reviewed hunt; order sent once a warrior is present; loss and company reported | Capture the game's reply to the order; watch a recast |
+| 6 | `stop_on_high_threshold: 32` written out | Lets the tool check `start` against it | None; it is the inherited value |
+| 7 | `Locksmithing` block at `start: 0` | Finite trainer ready once a box is confirmed | Name the box, set `pick_live_boxes: false`, then `start: 20` |
+| 8 | `t2_after_shutdown` stays `[]` | A shutdown asked for because the character is hurt should move nothing | — |
+
+Not changed, on purpose:
+
+- **A harder hunting zone.** Needs approval, a route, an exit and `PERCEIVE`.
+- **Armor changes.** No owned alternatives are known. The `standard` gear
+  set is kept so the current armor can always be restored.
+- **`combat_trainer_gain_check`.** It could drop a slow but learning weapon;
+  the block log will show whether it is needed.
+- **A dedicated primary-weapon hunt.** Real weighting needs a second hunt
+  profile with only the primaries; that duplicates the gear list and is
+  worth doing only once the log shows how the rotation shares time.
+- **First Aid, Stealth, Performance, crafting.** Items or approval missing.
+
+To finish row 5: `Zovos-setup.yaml` is managed by `tools\deploy.ps1`, so it
+is not copied by hand (the tool would then report drift and refuse to
+write). Copy `profiles\proposed\Zovos-setup.yaml` over
+`profiles\Zovos-setup.yaml`, set `deploymentMode` to `allow-apply` in the
+local configuration, close Lich and Genie, and run `.\tools\deploy.ps1
+-Apply`. Until then the `t2` hunt is unaffected, because the hunt file's own
+`buff_spells` replaces the shared one; only a future second hunt profile
+would inherit the old aggressive order.
+
+Then work through the [live-validation checklist](live-validation.md).
 
 ## 9. Prioritized roadmap
 
-1. **P0 (S)** Light Thrown fix via throwing club (item 1); capture discipline (item 10).
-2. **P0 (S)** Bring `Zovos-t2.yaml` under managed deployment (item 8); refresh stale docs.
-3. **P1 (M)** Tool-free town block attended walk-through in Crossing — Empathy unblocks circle 141 (item 2); then reorder blocks (item 5).
-4. **P1 (M)** Magic self-training block: `SPELLS` capture → `training_spells` → one attended cast per skill → enable (item 3).
-5. **P1 (M)** Defensive hunt selection and `PERCEIVE` verification for ashu hhinvi; light-armor loadout review (item 7).
-6. **P2 (S)** Tactics ability (item 6); tool-dependent town skills after item checks (item 4).
-7. **P2 (S)** Decide whether to run the TDP-focused weapon suffix (item 11); re-run `TDP INFO` after each major change to keep `tools/data/tdp-assumptions.yaml` honest.
-8. **P3 (L)** Crafting disciplines (work orders) with separate approvals; Locksmithing supplies; Skinning on a skinnable construct.
+1. **P0** Run the first attended cycle with the installed profile, following
+   the checklist; capture `EXP ALL` before and after.
+2. **P0** Read the block log after one session (`training_audit.rb blocks`).
+   It answers what has never been measured: which town blocks teach, whether
+   Arcana and Life Magic move, whether Light Thrown is fixed.
+3. **P1** `APPRAISE` the five worn pieces; record them in the policy; decide
+   the two armor types.
+4. **P1** Choose and verify a hunt that teaches Parry and Shield.
+5. **P1** Record Agility, Reflex and Strength from `INFO` and the last favor;
+   check the five titles with `;zovos-titles find`.
+6. **P2** Confirm a training box and turn the Locksmithing block on; confirm
+   a compendium for First Aid.
+7. **P2** Bring the hand-copied files under `RuntimeFiles.ps1`.
+8. **P3** Stealth, Engineering work orders, a primary-weapon hunt.
 
 ## 10. Items requiring verification from the live character
 
-Resolved on 2026-12-01: `TDP INFO` (X values, Parry counts, pool totals),
-`EXP CIRCLE` (Empathy only), `exp skill LT` after a `whip` round (0/34),
-and `SPELLS` (33 spells, 15 feats). The spell list is configured in
-`profiles/Zovos-t2.yaml` (and mirrored in the proposed profile) as
-`combat_spell_training` (Refresh, Manifest Force, Blood Staunching) and
-`offensive_spells` (Strange Arrow, Lethargy); installed on 2026-12-01 with
-the first casts still to be watched.
+See the [live-validation checklist](live-validation.md) for commands and
+expected results. In short: every town block's first run; combat magic and
+cambrinth; Guardian Spirit's order, reply and recast; `zovos-train` and
+`zovos-guardian` in Lich; armor classes; stats and favors for titles; the
+exact Empathy requirement for circle 141; a training box and compendium.
 
-Still open:
+## Testing
 
-- Throwing-club retrieval when combat-trainer throws it for Light Thrown.
-- One attended cast of each drafted spell; whether Lethargy teaches
-  Debilitation on a construct; mana and concentration headroom at the
-  `DISCERN`-derived amounts; the staff's capacity by `APPRAISE` (200 mana
-  is from Elanthipedia) and that it charges while worn.
-- One attended `,healme` run on a real wound, and a `friends` list before
-  `,healer` treats anyone.
-- Whether `Perc Health` (added to the hunt 2026-12-01) moves Empathy in the
-  lachmate estate, where every creature is a construct.
-- A first attended run of each town block enabled 2026-12-01: the perceive
-  health and attunement walks, climbing practice at Arthelun rocks,
-  collecting in room 851, the art gallery, and out-of-combat casting; and
-  that go2 gets from the lachmate estate back to Crossing with fare on hand.
-- `PERCEIVE` and whether `magic_training_room` is needed for the
-  out-of-combat magic block.
-- Shock status (cassava root `TOUCH`) before any new offensive or healing trial.
-- Owned instrument, study book, compendium, appraisal items, training boxes.
-- Crossing routes for `perceive_health_rooms`, attunement and athletics
-  (one attended crossing-training run with only the four tool-free skills).
-- Return route from the lachmate estate and ferry fare on hand.
-- Installed DR-Scripts revision vs the documented pins.
+All offline; no test connects to the game or starts Lich.
+
+| File | Covers |
+| --- | --- |
+| `tests/unit/train_test.rb` | `zovos-train`: recording, the five progress outcomes, unknown data, back-off, cooldown-less blocks, unsafe states, ownership, time limits, interruption, report and reset |
+| `tests/unit/guardian_test.rb` | `zovos-guardian`: lost warrior, repeated drops, shared room, exit conditions, no commands sent |
+| `tests/unit/block_log_test.rb` | block log parsing, malformed lines, streaks, summary |
+| `tests/unit/schedule_test.rb` | script references, termination, arguments, cooldowns, hunt thresholds and safety, shutdown, Guardian Spirit settings |
+| `tests/unit/plan_test.rb` | six-way classification, title eligibility, armor policy, priorities |
+| `tests/unit/profiles_test.rb` | the repository profiles: healing and combat magic unchanged, gear and weapons unchanged, blocks finite |
+| `tests/unit/cli_test.rb` | the `blocks`, `titles`, `plan` and `report` commands |
+| `tests/unit/training_audit_test.rb` | `EXP ALL` import, snapshots, coverage, comparison, TDP model |
 
 ## How to regenerate this analysis
 
 ```powershell
 $ruby = (Get-Content config\environment.local.json | ConvertFrom-Json).rubyExecutable
+# Import a pasted EXP ALL (include the Time Development Points line).
 & $ruby tools\training_audit.rb import --exp-all exp.txt --character Zovos --captured-utc 2026-12-01T17:12:41Z --output character\snapshots\20261201T171241Z.yaml
-& $ruby tools\training_audit.rb report --before character\snapshots\A.yaml --after character\snapshots\B.yaml `
-    --profile profiles\Zovos-setup.yaml --profile profiles\Zovos-t2.yaml --base C:\path\to\scripts\profiles\base.yaml --output .local\reports\latest.md
+# Classification, priorities, armor, weapons and titles.
+& $ruby tools\training_audit.rb plan --before character\snapshots\A.yaml --after character\snapshots\B.yaml `
+    --profile profiles\Zovos-setup.yaml --profile profiles\Zovos-t2.yaml `
+    --policy profiles\policy\Zovos-training.yaml --output .local\reports\plan.md
+# Full report; add --base C:\path\to\scripts\profiles\base.yaml for inherited defaults.
+& $ruby tools\training_audit.rb report --before A.yaml --after B.yaml --profile ... --policy profiles\policy\Zovos-training.yaml
+# Title progress only.
+& $ruby tools\training_audit.rb titles --snapshot character\snapshots\B.yaml --policy profiles\policy\Zovos-training.yaml
+# What each block taught: copy <Lich>\data\zovos-train-Zovos.jsonl somewhere private first.
+& $ruby tools\training_audit.rb blocks --log .local\zovos-train-Zovos.jsonl
 ```
 
-Snapshots and reports stay local (`character/snapshots/` and `.local/` are
-ignored by Git). Omit `--base` to see only what the repository files
-configure; inherited defaults are then reported as unknown, never assumed.
+Snapshots, logs and reports stay local (`character/snapshots/` and `.local/`
+are ignored by Git). Without `--base`, inherited defaults are reported as
+unknown, never assumed.

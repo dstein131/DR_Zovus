@@ -31,6 +31,35 @@ Verify known spell/feats, cyclic and channeling behavior, resource headroom, vis
 
 **Operator decision, 2026-12-01.** After a manual trial showed much better Targeted Magic learning, the operator chose script-managed Guardian Spirit for every hunt, not as a one-zone exception. `Zovos-setup.yaml` lists it under `buff_spells`, so any `combat-trainer` run summons it, recasts it whenever it leaves the active-spell list, and sends `COMMAND WARRIOR TO BEHAVIOR AGGRESSIVE` after each cast. This replaces the auto-recast and passive-baseline rules above for Guardian Spirit; an aggressive warrior attacks every creature in the room, including other players' warriors, so check who else is present in a new area. The script still gives no targeting, stop or dismissal control: `RELEASE CYCLIC` remains manual. Only the lachmate estate has been tried; each new zone needs its own attended first run.
 
+### Guardian Spirit review, 2026-12-02
+
+Read from the installed `combat-trainer.lic`, `hunting-buddy.lic`, `t2.lic` and Lich's `common-arcana.rb`, and from the [Guardian Spirit][guardian] page. Nothing here was run in game.
+
+| Question | Finding | Response (installed 2026-12-02 unless noted) |
+| --- | --- | --- |
+| Is the order's reply verified? | No. In `after:` the order is sent right after the cast even if the cast failed, and the `matches` only end the wait; the result is ignored. | Use the spell's `command:` key instead. combat-trainer then waits up to ten seconds for a warrior in the room before sending it. The reply is still not checked: its text has to be captured in game first. |
+| Can it be summoned twice? | No. A cyclic buff is recast only when it is absent from the active-spell list (`check_buffs`). | None needed. |
+| Is a lost warrior noticed? | No. If the warrior is gone while the spell stays up, nothing recasts. What the game does to the spell when a warrior dies is not known. | `zovos-guardian` runs beside the hunt and warns when the spell is active with no warrior in the room for 30 seconds, and when the spell drops three times in ten minutes. |
+| What happens on interruption or shutdown? | hunting-buddy stops combat-trainer and its `during` scripts when it exits or is killed. T2, hunting-buddy and combat-trainer each release cyclic spells on exit (`DRCA.release_cyclics`), unless a spell is listed in `cyclic_no_release`, which is not set. combat-trainer also releases cyclics when it finishes a hunt normally. | Keep `cyclic_no_release` unset. After any kill, confirm in the active-spell list that Guardian Spirit is gone; `RELEASE CYCLIC` by hand if not. |
+| Can it attack other players' creatures? | Yes, when aggressive: any creature in the room, including other warriors, and that may give the other player consent. hunting-buddy only settles in a room with no player outside the group, but nothing reacts if one arrives later. | `Zovos-t2.yaml` now sets the aggressive order itself, so the reviewed lachmate hunt no longer depends on the shared file. Removing the order from the shared `Zovos-setup.yaml`, so that any other profile gets a passive warrior, is staged in `profiles/proposed/` and not yet deployed. `zovos-guardian` warns when another player is in the room with a warrior; it sends nothing. `COMMAND WARRIOR TO BEHAVIOR DEFENSIVE` or `PASSIVE` is the setting the reference advises for shared rooms. |
+
+`zovos-guardian` reports and never acts, on purpose: an automatic change of the warrior's behavior would be a guess at a reply that has not been seen. Healing is untouched: the `healing`, `healme` and `vh` spell sets are the same in the working and proposed files, and a test fails if they change.
+
+## Stopping T2 and what it leaves behind
+
+Read from the installed scripts on 2026-12-02; the live steps are in the [checklist](live-validation.md).
+
+| Event | What stops | What is left to the operator |
+| --- | --- | --- |
+| `$T2.shutdown` (controlled) | T2 finishes the current block, runs `t2_after_shutdown` (empty) and exits. After a hunt, hunting-buddy has already walked to the safe room. | Nothing, normally. |
+| `;kill t2` in a town block | T2 stops the scripts it started; that is `zovos-train`, which stops the trainer and any `go2` it started. Cyclic spells are released. | A started action may still finish (a climb, a prepared spell: `magic-training` releases its own). |
+| `;kill t2` in a hunt | T2 → `zovos-train` → hunting-buddy → combat-trainer and the `during` scripts. Cyclic spells are released. | **The character is still in the hunting room, possibly engaged, weapon in hand.** `RETREAT`, stow and leave by hand. `$HUNTING_BUDDY.stop_hunting` ends the hunt cleanly instead. |
+| A block ends with the character bleeding, stunned, dead or under `health_threshold` | `zovos-train` asks T2 to shut down; no further block starts. hunting-buddy itself leaves a hunt on bleeding and exits the game below `health_threshold`. | Heal, then restart. Nothing moves the character. |
+| A script T2 starts fails | T2 reports it and rescans. `zovos-train` counts it; three in a row and the block is skipped for 30 minutes. | Read the message. |
+| Disconnect | Lich's scripts end with the connection. Nothing restarts. | After reconnecting, check `HEALTH`, the room and the hands before starting again. |
+
+A broad cleanup command is deliberately absent. Each script stops only what it started, so a script the operator started by hand is never touched; `zovos-train` will not even start beside a running copy of its script or a running `go2`.
+
 ## Shock, healing, and stop conditions
 
 - **Shock:** Stop any potentially damaging actions as soon as shock is signaled or its state cannot be trusted. Shock can initially stun and progressively diminish Empathy and self-healing; complete insensitivity disables many abilities, including taking wounds from others and newly summoning Guardian Spirit. Some basic healing spells still function at reduced power. The [game reference][shock] and [archived developer explanation][shock-post] distinguish temporary recovery while online, voluntary sharing with another Empath, and a recovery quest for complete insensitivity. None is automatic project recovery. A healed-looking character is not evidence that shock is zero.

@@ -9,7 +9,8 @@
 #         weapon_training (skill is a key), weapon_training_any, crossing_training (skill in list),
 #         training_spells / combat_spell_training (skill is a key), offensive_spells (an entry
 #         names the skill), hunting_info, section.key, block:COMMAND (a training_list block starts
-#         a script command beginning with these words), or always.
+#         a script command beginning with these words), any:SECTION (the section is set and not
+#         empty, whatever its keys), or always.
 # scheduled_by: scripts that can appear in a t2 training_list block and own this trainer.
 #
 # Skillset names follow the in-game EXP groups. Empathy is the guild skill
@@ -96,8 +97,10 @@ skills:
   Life Magic:
     skillset: Magic
     trainers:
-      - { script: magic-training, mode: indirect, via: training_spells, status: inferred,
+      - { script: magic-training, mode: indirect, via: "any:training_spells", status: inferred,
           scheduled_by: [magic-training, crossing-training], note: "any Life spell cast; primary magic skill" }
+      - { script: combat-trainer, mode: indirect, via: "any:combat_spell_training", status: inferred,
+          scheduled_by: [hunting-buddy, combat-trainer], note: "every training, buff and healing cast in a hunt is a Life spell" }
       - { script: crossing-training, mode: direct, via: crossing_training, status: inferred,
           requires: ["use_research / research_skills configured"], note: "do_research branch (line 164)" }
   Attunement:
@@ -113,14 +116,26 @@ skills:
   Arcana:
     skillset: Magic
     trainers:
+      - { script: magic-training, mode: indirect, via: "any:training_spells", status: inferred,
+          scheduled_by: [magic-training, crossing-training],
+          requires: ["cambrinth and cambrinth_cap set", "use_auto_mana on the spell"],
+          note: "DRCA.calculate_mana prepares a fifth of the DISCERN total and charges the rest into cambrinth; charging is the main Arcana trainer" }
+      - { script: combat-trainer, mode: indirect, via: "any:combat_spell_training", status: inferred,
+          scheduled_by: [hunting-buddy, combat-trainer],
+          requires: ["cambrinth and cambrinth_cap set", "use_auto_mana on the spell"],
+          note: "same cambrinth charging in combat; cyclic casts (Guardian Spirit) use no cambrinth" }
       - { script: crossing-training, mode: direct, via: crossing_training, status: unverified,
           requires: ["use_research true and research_skills, or Arcana training method"], note: "train_arcana (line 160); research XP gate <18" }
-  Targeted Magic: &offensive_magic
+  Targeted Magic:
     skillset: Magic
     trainers:
       - { script: combat-trainer, mode: direct, via: offensive_spells, status: unverified,
           scheduled_by: [hunting-buddy, combat-trainer],
           requires: ["offensive_spells list", "Empath: damaging casts only at constructs/absolved undead; Paralysis documented non-damaging"] }
+      - { script: combat-trainer, mode: indirect, via: "buff_spells.Guardian Spirit", status: inferred,
+          scheduled_by: [hunting-buddy, combat-trainer],
+          requires: ["a creature that can teach the Empath Targeted Magic", "the warrior ordered to fight"],
+          note: "the warrior's hits and kills teach Targeted Magic (Elanthipedia Guardian Spirit); nothing out of combat" }
   Debilitation:
     skillset: Magic
     trainers:
@@ -174,6 +189,12 @@ skills:
       - { script: crossing-training, mode: direct, via: crossing_training, status: unverified,
           requires: ["training boxes (training_box_list) or consumable_lockboxes", "lockpick_room_id", "exp_timers Locksmithing 600s"],
           note: "train_locksmithing (line 183)" }
+      - { script: locksmithing, mode: direct, via: "block:locksmithing", status: unverified,
+          requires: ["training_box_list or consumable_lockboxes naming owned trainers", "pick_live_boxes false unless live boxes are approved", "lockpicks on a ring (use_lockpick_ring)"],
+          note: "picks each listed trainer until 34/34 or its charges run out, then exits" }
+      - { script: burgle, mode: direct, via: "block:burgle", status: unverified,
+          requires: ["burgle_settings (room, entry_type, loot)", "breaking and entering: the script warns of very high fines; separate approval"],
+          note: "t2_burgle_every_block runs `burgle start` before every block" }
   Thievery:
     skillset: Survival
     trainers:
@@ -184,6 +205,9 @@ skills:
     trainers:
       - { script: crossing-training, mode: direct, via: crossing_training, status: inferred,
           requires: ["compendium/bandages or faskinner setup", "exp_timers First Aid 400s"], note: "train_first_aid (line 179)" }
+      - { script: first-aid, mode: direct, via: "block:first-aid", status: unverified,
+          requires: ["an owned compendium (compendium_type) or textbook (textbook, textbook_type)"],
+          note: "reads up to number_of_firstaid_charts charts once, then exits; starts performance in the background" }
   Outdoorsmanship:
     skillset: Survival
     trainers:
@@ -222,6 +246,9 @@ skills:
     trainers:
       - { script: crossing-training, mode: direct, via: crossing_training, status: unverified,
           requires: ["instrument setting and an owned instrument (none seen in Zovos's weapon inventory)"], note: "train_performance (line 199)" }
+      - { script: study-art, mode: indirect, via: "block:study-art", status: unverified,
+          requires: ["a worn instrument (performance.lic plays one when `instrument` is unset)"],
+          note: "study-art starts performance in the background and stops it on exit" }
   Tactics:
     skillset: Lore
     trainers:

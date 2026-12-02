@@ -105,6 +105,17 @@ class TrainingAuditTest < Minitest::Test
     refute casting.configures?('Debilitation', 'offensive_spells')
     assert casting.configures?('Warding', 'combat_spell_training')
     refute casting.configures?('Utility', 'combat_spell_training')
+    assert casting.configures?('Life Magic', 'any:combat_spell_training'), 'any: asks only that the section is set'
+    refute casting.configures?('Life Magic', 'any:training_spells')
+    refute TrainingAudit::Profile.new({ 'training_spells' => {} }).configures?('Life Magic', 'any:training_spells'), 'an empty section is not set'
+  end
+
+  def test_profile_remembers_which_file_set_each_key
+    loaded = TrainingAudit::Profile.load([fixture('snapshot_before.yaml'), fixture('profile_synthetic.yaml')])
+    assert_equal 'profile_synthetic.yaml', loaded.source_of('training_list')
+    assert_equal 'snapshot_before.yaml', loaded.source_of('character')
+    assert_nil loaded.source_of('no_such_key')
+    assert loaded.key?('gear_sets')
   end
 
   def test_configures_matches_the_command_a_training_block_starts

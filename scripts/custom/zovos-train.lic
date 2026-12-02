@@ -1,0 +1,308 @@
+=begin
+Run one training script as a recorded, guarded block.
+
+Usage:
+  ;zovos-train <suffix> [max=<minutes>] <script> [args]
+  ;zovos-train report [count]     show the last recorded blocks (default 10)
+  ;zovos-train reset <label|all>  clear a block's no-progress back-off
+
+In a T2 training_list block, put it in front of the block's script:
+    scripts:
+      - zovos-train t2 max=20 athletics skip_magic
+<suffix> is the profile suffix that holds the training_list (t2). The block
+whose `scripts` contain this exact line supplies the name, skills and start
+threshold. Run by hand, the line names itself and nothing is backed off.
+Arguments are passed on word by word, so quoted phrases are not supported.
+
+What it does:
+  * Does not start the script while the character is dead, stunned, bleeding
+    or below health_threshold, and asks T2 to shut down ($T2.shutdown) when
+    that is so before or after the block.
+  * Does not start it while the same script or go2 is already running.
+  * Skips a block whose last three runs taught nothing, for 30 minutes.
+  * With max=<minutes>, stops the script (and the go2 it started) when the
+    limit passes. Ignored for hunting-buddy and combat-trainer.
+  * Records rank, percent and learning state before and after the block in
+    <Lich data>/zovos-train-<Name>.jsonl and prints one summary line.
+
+It sends no game commands and reads only Lich's cached skill data. Stop it
+with ;kill zovos-train: it stops the script it started and records the block
+as interrupted.
+=end
+
+require 'json'
+
+train = lambda do
+  log = lambda do |level, message|
+    respond("[#{Time.now.utc.strftime('%Y-%m-%dT%H:%M:%SZ')}] [#{level}] [zovos-train] #{message}")
+  end
+  usage = 'Usage: ;zovos-train <suffix> [max=<minutes>] <script> [args] | report [count] | reset <label|all>'
+  miss_limit = 3         # runs in a row with no measurable progress before a block is backed off
+  backoff_seconds = 1800 # how long a backed-off block is skipped
+  idle_seconds = 60      # wait after a block that did not run and has no T2 cooldown (T2's own idle sleep)
+  log_max_bytes = 1_000_000
+  log_keep_lines = 500
+  never_timed = %w[hunting-buddy combat-trainer]
+  outcomes = %w[unknown none earned_only state_gain rank_gain] # worst to best
+
+  unless defined?(Script) && defined?(XMLData) && defined?(UserVars) && defined?(DRSkill) && defined?(DRStats)
+    log.call('WARN', 'DragonRealms Lich 5 APIs are unavailable.')
+    next
+  end
+  unless XMLData.game.to_s.start_with?('DR') && !XMLData.name.to_s.empty?
+    log.call('WARN', 'No active DragonRealms character stream.')
+    next
+  end
+
+  words = Script.current.vars.empty? ? [] : Script.current.vars[0].to_s.split
+  log_path = defined?(DATA_DIR) ? File.join(DATA_DIR, "zovos-train-#{XMLData.name}.jsonl") : nil
+  state = UserVars.zovos_train.is_a?(Hash) ? UserVars.zovos_train : {}
+
+  describe = lambda do |record|
+    skills = (record['skills'] || {}).map do |name, change|
+      before = change['before']
+      after = change['after']
+      next "#{name} not observed" unless before && after
+
+      "#{name} #{format('%+.2f', change['ranks'])} ranks, #{before[2]}->#{after[2]}/34"
+    end
+    "#{record['label']}: #{record['result']}, #{record['progress'].tr('_', ' ')}, #{record['duration_s'] || '?'} s, " \
+      "#{record['stop_reason']}#{skills.empty? ? '' : " | #{skills.join('; ')}"}"
+  end
+
+  case words.first
+  when nil
+    log.call('WARN', usage)
+    next
+  when 'report'
+    count = words[1].to_s.match?(/\A\d+\z/) ? words[1].to_i : 10
+    unless log_path && File.exist?(log_path)
+      log.call('INFO', 'No blocks recorded yet.')
+      next
+    end
+    unreadable = 0
+    records = File.readlines(log_path, chomp: true, encoding: 'UTF-8').reject(&:empty?).filter_map do |line|
+      JSON.parse(line)
+    rescue JSON::ParserError
+      unreadable += 1
+      nil
+    end
+    log.call('INFO', "Last #{[count, records.size].min} of #{records.size} recorded blocks (#{log_path}):")
+    records.last(count).each { |record| respond("#{record['started_utc']} #{describe.call(record)}") }
+    state.each do |label, entry|
+      next unless entry.is_a?(Hash) && entry['misses'].to_i >= miss_limit && entry['retry_after'].to_f > Time.now.to_f
+
+      respond("Backed off: #{label} until #{Time.at(entry['retry_after'].to_f).utc.strftime('%H:%MZ')} (#{entry['misses']} runs with no progress)")
+    end
+    log.call('WARN', "#{unreadable} unreadable lines were skipped.") if unreadable.positive?
+    next
+  when 'reset'
+    target = words.drop(1).join(' ')
+    if target.empty?
+      log.call('WARN', usage)
+    elsif target == 'all'
+      UserVars.zovos_train = {}
+      log.call('INFO', "Cleared the back-off for #{state.size} blocks.")
+    elsif state.key?(target)
+      state.delete(target)
+      UserVars.zovos_train = state
+      log.call('INFO', "Cleared the back-off for #{target}.")
+    else
+      log.call('WARN', "No back-off is recorded for #{target.inspect}. Recorded: #{state.keys.join(', ')}")
+    end
+    next
+  end
+
+  suffix = words[0]
+  rest = words.drop(1)
+  limit = /\Amax=(\d+)\z/.match(rest.first.to_s)
+  rest.shift if limit
+  max_minutes = limit && limit[1].to_i
+  child = rest.shift
+  if child.nil? || max_minutes&.zero?
+    log.call('WARN', usage)
+    next
+  end
+  if max_minutes && never_timed.include?(child)
+    log.call('WARN', "max= is ignored for #{child}: stopping it from outside would leave the character where it stood.")
+    max_minutes = nil
+  end
+
+  command = ([child] + rest).join(' ')
+  settings = get_settings([suffix])
+  list = settings.training_list
+  block = if list.is_a?(Array)
+            list.find { |entry| entry.is_a?(Hash) && Array(entry['scripts']).any? { |line| line.to_s.split == ['zovos-train'] + words } }
+          end
+  targets = block ? Array(block['skill']).map(&:to_s) : []
+  label = block ? (block['name'] || targets.join(', ')).to_s : command
+  start = block && block['start'].is_a?(Integer) ? block['start'] : nil
+  timers = settings.exp_timers
+  # T2 gives a block a cooldown only when its `skill` is a single name in exp_timers.
+  cooldown = block && block['skill'].is_a?(String) && timers.is_a?(Hash) ? timers[block['skill']] : nil
+
+  clock = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }
+  observe = -> { DRSkill.list.dup.to_h { |skill| [skill.name.to_s, [skill.rank.to_i, skill.percent.to_i, skill.exp.to_i]] } }
+  unsafe = lambda do
+    reasons = []
+    reasons << 'dead' if dead?
+    reasons << 'stunned' if stunned?
+    reasons << 'bleeding' if bleeding?
+    floor = settings.health_threshold
+    health = DRStats.health
+    reasons << "health #{health}% is below #{floor}%" if floor.is_a?(Integer) && floor.positive? && health.is_a?(Integer) && health < floor
+    reasons
+  end
+  stop_t2 = lambda do |why|
+    if $T2.respond_to?(:shutdown)
+      $T2.shutdown
+      log.call('WARN', "#{why}. Asked T2 to shut down before it starts another block.")
+    else
+      log.call('WARN', "#{why}. T2 is not running, so nothing else was stopped.")
+    end
+  end
+  # Without this, T2 would start a cooldown-less block again at once.
+  wait_idle = ->(seconds) { pause seconds if block && cooldown.nil? && seconds.positive? }
+  append = lambda do |record|
+    next if log_path.nil?
+
+    begin
+      File.open(log_path, 'a', encoding: 'UTF-8') { |file| file.puts(JSON.generate(record)) }
+      if File.size(log_path) > log_max_bytes
+        kept = File.readlines(log_path, encoding: 'UTF-8').last(log_keep_lines)
+        File.write(log_path, kept.join, encoding: 'UTF-8')
+      end
+    rescue SystemCallError => e
+      log.call('ERROR', "Could not write #{log_path}: #{e.message}")
+    end
+  end
+
+  started_utc = Time.now.utc.strftime('%Y-%m-%dT%H:%M:%SZ')
+  finish = lambda do |result, stop_reason, before = nil, after = nil, seconds = nil|
+    changed = before && after ? (before.keys | after.keys).reject { |name| before[name] == after[name] } : []
+    skills = (targets | changed).to_h do |name|
+      was = before && before[name]
+      now = after && after[name]
+      outcome = if was.nil? || now.nil? then 'unknown'
+                elsif now[0] > was[0] then 'rank_gain'
+                elsif now[2] > was[2] then 'state_gain'
+                elsif now[0] == was[0] && now[1] > was[1] then 'earned_only'
+                else 'none'
+                end
+      change = { 'before' => was, 'after' => now, 'outcome' => outcome }
+      if was && now
+        change['ranks'] = ((now[0] + (now[1] / 100.0)) - (was[0] + (was[1] / 100.0))).round(2)
+        change['state'] = now[2] - was[2]
+      end
+      [name, change]
+    end
+    ran = %w[completed timed_out].include?(result)
+    judged = (targets.empty? ? skills.values : skills.values_at(*targets)).map { |change| change['outcome'] }
+    progress = if !ran then 'unknown'
+               elsif judged.empty? then 'none'
+               else judged.max_by { |outcome| outcomes.index(outcome) }
+               end
+
+    entry = nil
+    if block
+      if result == 'failed_to_start' || (ran && progress == 'none')
+        entry = state[label].is_a?(Hash) ? state[label] : { 'misses' => 0 }
+        entry['misses'] = entry['misses'].to_i + 1
+        entry['retry_after'] = Time.now.to_f + backoff_seconds if entry['misses'] >= miss_limit
+        state[label] = entry
+        UserVars.zovos_train = state
+      elsif ran && %w[rank_gain state_gain earned_only].include?(progress) && state.key?(label)
+        state.delete(label)
+        UserVars.zovos_train = state
+      end
+    end
+
+    record = { 'v' => 1, 'character' => XMLData.name.to_s, 'label' => label, 'command' => command, 'suffix' => suffix,
+               'started_utc' => started_utc, 'duration_s' => seconds, 'result' => result, 'stop_reason' => stop_reason,
+               'progress' => progress, 'targets' => targets, 'start_threshold' => start, 'cooldown_s' => cooldown,
+               'max_minutes' => max_minutes, 'skills' => skills,
+               'misses' => state[label].is_a?(Hash) ? state[label]['misses'].to_i : 0 }
+    append.call(record)
+    log.call(ran && %w[rank_gain state_gain earned_only].include?(progress) ? 'INFO' : 'WARN', describe.call(record))
+    if entry && entry['misses'] >= miss_limit
+      log.call('WARN', "#{label} has had #{entry['misses']} runs in a row with no measurable progress; skipping it for " \
+                       "#{backoff_seconds / 60} minutes. ;zovos-train reset #{label} clears this.")
+    end
+  end
+
+  held = state[label]
+  if block && held.is_a?(Hash) && held['misses'].to_i >= miss_limit && held['retry_after'].to_f > Time.now.to_f
+    remaining = (held['retry_after'].to_f - Time.now.to_f).ceil
+    finish.call('skipped_backoff', "no progress in #{held['misses']} runs; next try in #{(remaining / 60.0).ceil} min")
+    wait_idle.call([remaining, idle_seconds].min)
+    next
+  end
+
+  reasons = unsafe.call
+  unless reasons.empty?
+    finish.call('blocked_unsafe', "unsafe: #{reasons.join(', ')}")
+    stop_t2.call("#{label} was not started while #{reasons.join(', ')}")
+    next
+  end
+  busy = [child, 'go2'].find { |name| Script.running?(name) }
+  if busy
+    finish.call('not_owned', "#{busy} is already running")
+    wait_idle.call(idle_seconds)
+    next
+  end
+  unless Script.exists?(child)
+    finish.call('failed_to_start', "no script named #{child}")
+    wait_idle.call(idle_seconds)
+    next
+  end
+
+  before = observe.call
+  began = clock.call
+  earlier_hunt = $HUNTING_BUDDY
+  active = true
+  before_dying do
+    if active
+      active = false
+      stop_script(child) if Script.running?(child)
+      stop_script('go2') if Script.running?('go2')
+      finish.call('interrupted', 'zovos-train was stopped', before, observe.call, (clock.call - began).round)
+    end
+  end
+
+  unless start_script(child, rest)
+    active = false
+    finish.call('failed_to_start', "#{child} did not start")
+    wait_idle.call(idle_seconds)
+    next
+  end
+  pause 2
+  waited = 2
+  timed_out = false
+  while Script.running?(child)
+    if max_minutes && waited >= max_minutes * 60
+      timed_out = true
+      stop_script(child)
+      stop_script('go2') if Script.running?('go2')
+      break
+    end
+    pause 1
+    waited += 1
+  end
+  active = false
+
+  after = observe.call
+  reasons = unsafe.call
+  hunt = $HUNTING_BUDDY
+  hunt_reason = hunt.hunt_stop_reason if child == 'hunting-buddy' && !hunt.equal?(earlier_hunt) && hunt.respond_to?(:hunt_stop_reason)
+  stop_reason = if !reasons.empty? then "unsafe: #{reasons.join(', ')}"
+                elsif timed_out then "time limit of #{max_minutes} min reached"
+                elsif hunt_reason then "hunt ended: #{hunt_reason}"
+                elsif start && !targets.empty? && targets.all? { |name| after[name] && after[name][2] >= start } then 'start threshold reached'
+                elsif start && !targets.empty? then 'script ended below the start threshold'
+                else 'script ended'
+                end
+  finish.call(timed_out ? 'timed_out' : 'completed', stop_reason, before, after, (clock.call - began).round)
+  stop_t2.call("#{label} ended while #{reasons.join(', ')}") unless reasons.empty?
+end
+
+train.call
