@@ -1,0 +1,159 @@
+=begin
+Browse, search and choose DragonRealms titles across every category.
+
+Usage:
+  ;zovos-titles scan [category]   ask the game for your titles and remember them
+  ;zovos-titles list [category]   show the remembered titles
+  ;zovos-titles find <text>       search the remembered titles
+  ;zovos-titles pre <title>       choose a remembered title as your pre-title
+  ;zovos-titles post <title>      choose a remembered title as your post-title
+
+A full scan sends TITLE PRE LIST once per category (about 50 commands). Stop it
+with ;kill zovos-titles; nothing is saved from a stopped or failed scan. The
+category names and the reply format follow upstream titlecheck.lic.
+=end
+
+titles_tool = lambda do
+  log = lambda do |level, message|
+    respond("[#{Time.now.utc.strftime('%Y-%m-%dT%H:%M:%SZ')}] [#{level}] [zovos-titles] #{message}")
+  end
+  categories = %w[
+    blunt ranged brawling genedged specedged thrown pole shield slings weapons weaponmaster performer
+    primarymagic magic money ownership survival1 survival2 survival3 lore criminal generic racial premium
+    order religion novice practitioner dilettante aficionado adept expert professional authority genius
+    savant master grandmaster guru legend cleric trader warmage necromancer empath ranger paladin bard
+    barbarian thief moonmage
+  ]
+  usage = 'Usage: ;zovos-titles scan [category] | list [category] | find <text> | pre <title> | post <title>'
+  list_wait_polls = 40 # 40 polls of 0.05 s: at most 2 s for the list line
+
+  unless defined?(Script) && defined?(XMLData) && defined?(UserVars) && defined?(DRC)
+    log.call('WARN', 'DragonRealms Lich 5 APIs are unavailable.')
+    next
+  end
+  unless XMLData.game.to_s.start_with?('DR') && !XMLData.name.to_s.empty?
+    log.call('WARN', 'No active DragonRealms character stream.')
+    next
+  end
+
+  words = Script.current.vars.empty? ? [] : Script.current.vars[0].to_s.split
+  action = words.shift.to_s.downcase
+  rest = words.join(' ').strip
+
+  saved = UserVars.zovos_titles.is_a?(Hash) ? UserVars.zovos_titles : {}
+  matches = lambda do |text|
+    saved.flat_map { |category, titles| titles.select { |title| title.downcase.include?(text.downcase) }.map { |title| [category, title] } }
+  end
+  need_scan = lambda do
+    log.call('WARN', 'No titles remembered yet. Run ;zovos-titles scan first.')
+  end
+
+  next_list_line = lambda do
+    line = nil
+    list_wait_polls.times do
+      candidate = get?
+      if candidate && !candidate.strip.empty?
+        line = candidate.strip
+        break
+      end
+      pause 0.05
+    end
+    line
+  end
+
+  case action
+  when 'scan'
+    targets = rest.empty? ? categories : [rest.downcase]
+    unless (targets - categories).empty?
+      log.call('WARN', "Unknown category #{rest.inspect}. Categories: #{categories.join(', ')}")
+      next
+    end
+    found = {}
+    unknown = []
+    failure = nil
+    targets.each do |category|
+      reply = DRC.bput("title pre list #{category}", 'The following titles', 'There are no titles', 'I could not find that category')
+      case reply
+      when /The following titles/
+        line = next_list_line.call
+        titles = line.to_s.split(',').map { |title| title.strip.sub(/\.\z/, '') }.reject(&:empty?)
+        if titles.empty?
+          failure = "The game announced #{category} titles but no list followed within 2 seconds."
+          break
+        end
+        found[category] = titles
+      when /There are no titles/
+        found[category] = []
+      when /I could not find that category/
+        unknown << category
+      else
+        failure = "Unexpected reply while listing #{category}."
+        break
+      end
+    end
+    if failure
+      log.call('ERROR', "#{failure} Scan stopped; nothing was saved.")
+      next
+    end
+    UserVars.zovos_titles = targets == categories ? found : saved.merge(found)
+    UserVars.zovos_titles_scanned_at = Time.now.utc.strftime('%Y-%m-%dT%H:%M:%SZ')
+    with_titles = found.reject { |_category, titles| titles.empty? }
+    log.call('INFO', "Saved #{with_titles.values.sum(&:size)} titles in #{with_titles.size} of #{targets.size} categories.")
+    log.call('WARN', "The game did not recognize: #{unknown.join(', ')}") unless unknown.empty?
+  when 'list'
+    if saved.empty?
+      need_scan.call
+      next
+    end
+    shown = rest.empty? ? saved : saved.select { |category, _titles| category == rest.downcase }
+    if shown.empty?
+      log.call('WARN', "Nothing remembered for #{rest.inspect}. Remembered categories: #{saved.keys.join(', ')}")
+      next
+    end
+    log.call('INFO', "Titles as of #{UserVars.zovos_titles_scanned_at || 'an unknown time'}:")
+    shown.reject { |_category, titles| titles.empty? }.each do |category, titles|
+      respond("#{category} (#{titles.size}): #{titles.join(', ')}")
+    end
+  when 'find'
+    if saved.empty?
+      need_scan.call
+      next
+    end
+    if rest.empty?
+      log.call('WARN', usage)
+      next
+    end
+    hits = matches.call(rest)
+    log.call('INFO', "#{hits.size} remembered titles contain #{rest.inspect}.")
+    hits.each { |category, title| respond("#{category}: #{title}") }
+  when 'pre', 'post'
+    if saved.empty?
+      need_scan.call
+      next
+    end
+    if rest.empty?
+      log.call('WARN', usage)
+      next
+    end
+    hits = matches.call(rest)
+    exact = hits.select { |_category, title| title.casecmp?(rest) }
+    chosen = exact.first || (hits.size == 1 ? hits.first : nil)
+    if chosen.nil?
+      if hits.empty?
+        log.call('WARN', "No remembered title matches #{rest.inspect}. Try ;zovos-titles find <text>.")
+      else
+        log.call('WARN', "#{hits.size} titles match #{rest.inspect}; use the full title. Nothing was sent.")
+        hits.first(20).each { |category, title| respond("#{category}: #{title}") }
+      end
+      next
+    end
+    category, title = chosen
+    command = "title #{action} choose #{category} #{title}"
+    fput(command)
+    log.call('INFO', "Sent: #{command}. The game's reply above confirms or refuses it; this script does not judge it.")
+  else
+    log.call('WARN', usage)
+  end
+end
+
+titles_tool.call

@@ -1,10 +1,62 @@
 # yaml-language-server: $schema=none
-# Attended T2 profile for Zovos (load with ",t2 t2"). The weapon block hunts
-# standard gigantic lachmates (constructs) near Leth Deriel. The Self magic
-# and town blocks are start: 0 until their prerequisites are verified live
-# (docs/training-coverage-audit.md, roadmap). profiles/proposed/ carries the
-# same structure with change notes.
+# Attended T2 profile for Zovos (load with ",t2 t2"). Town blocks train
+# Empathy, Attunement, Athletics, Outdoorsmanship, Scholarship, Appraisal and
+# out-of-combat magic around Crossing; the weapon block hunts standard
+# gigantic lachmates (constructs) near Leth Deriel and casts one training
+# spell per magic skill there. Enabled 2026-12-01 from the installed scripts'
+# code; each block's first run still needs watching. profiles/proposed/
+# carries the same settings with change notes.
+#
+# T2 runs the first block, top to bottom, that has a skill below `start` and
+# whose exp_timers cooldown has passed, then rescans. The town blocks come
+# first so they run between hunts. Every script here exits on its own;
+# crossing-training never does, so T2 must not start it.
 training_list:
+  - name: Empathy (perceive health walk)
+    skill: Empathy
+    start: 25
+    scripts:
+      - attunement health rooms=10
+  - name: Attunement (power walk)
+    skill: Attunement
+    start: 20
+    scripts:
+      - attunement rooms=16
+  - name: Athletics (climbing practice)
+    skill: Athletics
+    start: 20
+    scripts:
+      - athletics skip_magic
+  - name: Outdoorsmanship (collecting)
+    skill: Outdoorsmanship
+    start: 20
+    scripts:
+      - outdoorsmanship 10 skip_magic room=851
+  - name: Scholarship (art gallery)
+    skill: Scholarship
+    start: 20
+    scripts:
+      - study-art scholarship
+  - name: Appraisal (art gallery)
+    skill: Appraisal
+    start: 20
+    scripts:
+      - appraisal
+  - name: Augmentation (out of combat)
+    skill: Augmentation
+    start: 20
+    scripts:
+      - magic-training 10 Augmentation
+  - name: Warding (out of combat)
+    skill: Warding
+    start: 20
+    scripts:
+      - magic-training 10 Warding
+  - name: Utility (out of combat)
+    skill: Utility
+    start: 20
+    scripts:
+      - magic-training 10 Utility
   - name: Weapon rotation
     skill: &weapon_skills
       - Small Edged
@@ -25,32 +77,19 @@ training_list:
     start: 32
     scripts:
       - hunting-buddy t2
-  - name: Self magic
-    skill: &self_magic_skills
-      - Augmentation
-      - Warding
-      - Utility
-    start: 0 # enable after training_spells is filled from SPELLS and one cast per skill is verified
-    scripts:
-      - magic-training
-  - name: Town skills without tools
-    skill: &town_no_tools
-      - Athletics
-      - Attunement
-      - Empathy
-      - Perception
-    start: 0 # enable after routes in Crossing are walked once attended
-    scripts:
-      - crossing-training t2
-  - name: Town skills needing tools
-    skill: &town_tools
-      - Appraisal
-      - First Aid
-      - Outdoorsmanship
-      - Scholarship
-    start: 0 # Performance omitted: no instrument seen; First Aid/Scholarship/Appraisal need verified items
-    scripts:
-      - crossing-training t2
+
+# T2 cooldowns in seconds. A block is not retried sooner than this, so one
+# that fails to teach cannot starve the others. Replaces the base list.
+exp_timers:
+  Empathy: 600
+  Attunement: 600
+  Athletics: 900
+  Outdoorsmanship: 900
+  Scholarship: 900
+  Appraisal: 900
+  Augmentation: 900
+  Warding: 900
+  Utility: 900
 
 t2_avoids: []
 t2_before_startup: []
@@ -58,23 +97,47 @@ t2_after_shutdown: []
 t2_skip_awaken: true
 t2_burgle_every_block: false
 
-crossing_training:
-  - Athletics
-  - Attunement
-  - Empathy
-  - Perception
-  - Appraisal
-  - First Aid
-  - Outdoorsmanship
-  - Scholarship
+# Out-of-combat training_spells and magic_training_room are in
+# Zovos-setup.yaml, because magic-training reads only that file.
 
-# Fill from a verified SPELLS listing before enabling the Self magic block.
-# Shape per magic-training.lic: skill name -> { abbrev:, mana:, cambrinth: }.
-training_spells: {}
+# Guardian Spirit and cambrinth come from Zovos-setup.yaml, so every hunt
+# profile gets them.
 
-# Same as the base default; explicit so coverage tooling sees it.
+# Combat magic. combat-trainer casts one of these every combat_spell_timer
+# (base: 45 s) while the skill is below magic_exp_training_max_threshold.
+combat_spell_training:
+  Augmentation:
+    name: Refresh
+    use_auto_mana: true
+  Warding:
+    name: Manifest Force
+    use_auto_mana: true
+  Utility:
+    name: Blood Staunching
+    use_auto_mana: true
+
+# Strange Arrow is damaging and has no `harmless` flag, so combat-trainer
+# casts it only in construct mode. `skill` repeats the spell data so offline
+# coverage tooling can read it.
+offensive_spells:
+  - name: Strange Arrow
+    skill: Targeted Magic
+    use_auto_mana: true
+    cast_only_to_train: true
+  - name: Lethargy
+    skill: Debilitation
+    use_auto_mana: true
+    cast_only_to_train: true
+
+# Hunt is the base default, explicit so coverage tooling sees it. Perc Health
+# sends PERCEIVE HEALTH for Empathy (and Attunement); the game only awards
+# experience when it senses a living being, so it may teach nothing among
+# constructs. 120 s is the game's maximum per-room timer for it. Tactics
+# sends a random bob, weave or circle, which do no damage.
 training_abilities:
   Hunt: 80
+  Perc Health: 120
+  Tactics: 30
 
 hunting_info:
   - :zone: gigantic_lachmate

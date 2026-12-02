@@ -96,6 +96,28 @@ class TrainingAuditTest < Minitest::Test
     assert profile.configures?('X', 'always')
   end
 
+  def test_configures_reads_the_skill_named_by_a_spell_entry
+    casting = TrainingAudit::Profile.new({
+      'offensive_spells' => [{ 'name' => 'Strange Arrow', 'skill' => 'Targeted Magic' }],
+      'combat_spell_training' => { 'Warding' => { 'name' => 'Manifest Force' } }
+    })
+    assert casting.configures?('Targeted Magic', 'offensive_spells')
+    refute casting.configures?('Debilitation', 'offensive_spells')
+    assert casting.configures?('Warding', 'combat_spell_training')
+    refute casting.configures?('Utility', 'combat_spell_training')
+  end
+
+  def test_configures_matches_the_command_a_training_block_starts
+    town = TrainingAudit::Profile.new({ 'training_list' => [{ 'name' => 'E', 'skill' => 'Empathy', 'start' => 25,
+                                                              'scripts' => ['attunement health rooms=10'] }] })
+    assert town.configures?('Empathy', 'block:attunement health')
+    assert town.configures?('Attunement', 'block:attunement')
+    refute town.configures?('Athletics', 'block:athletics')
+    power = TrainingAudit::Profile.new({ 'training_list' => [{ 'name' => 'A', 'skill' => 'Attunement', 'start' => 20,
+                                                               'scripts' => ['attunement rooms=16'] }] })
+    refute power.configures?('Empathy', 'block:attunement health'), 'a plain attunement walk is not a health walk'
+  end
+
   # --- Configuration audit ---
 
   def test_config_audit_flags_disabled_blocks_bad_start_and_double_ownership
@@ -107,7 +129,12 @@ class TrainingAuditTest < Minitest::Test
   end
 
   def test_config_audit_flags_trainer_mismatch_and_stop_on_gaps
-    assert_includes findings, ['warn', 'Broken: none of hunting-buddy, combat-trainer is a known trainer for Empathy']
+    mismatch = TrainingAudit::Profile.new({ 'training_list' => [{ 'name' => 'Hunt', 'skill' => ['Appraisal'], 'start' => 10, 'scripts' => ['hunting-buddy t2'] }],
+                                            'hunting_info' => [{ 'zone' => 'x', 'duration' => 30 }] })
+    messages = TrainingAudit::ConfigAudit.new(mismatch, trainers).findings.map(&:message)
+    assert_includes messages, 'Hunt: none of hunting-buddy is a known trainer for Appraisal'
+    refute_includes findings.map(&:last), 'Broken: none of hunting-buddy, combat-trainer is a known trainer for Empathy',
+                    'combat-trainer can train Empathy through the Perc Health ability'
     assert_includes findings, ['error', 'hunting_info[0]: stop_on Bow is not in weapon_training']
     assert_includes findings, ['error', 'Large Edged gates a hunting block but has no weapon_training entry']
     assert_includes findings, ['warn', 'Large Edged has an empty weapon_training entry (only Brawling may be unarmed); combat-trainer cannot wield it']

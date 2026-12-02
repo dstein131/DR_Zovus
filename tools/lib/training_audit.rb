@@ -183,6 +183,13 @@ module TrainingAudit
       training_list.select { |b| Array(b['scripts']).any? { |s| s.to_s.split.first == script } }
     end
 
+    # True when a training_list block starts a command beginning with these
+    # words, e.g. "attunement health" matches "attunement health rooms=10".
+    def block_runs?(command)
+      wanted = command.split
+      training_list.any? { |b| Array(b['scripts']).any? { |s| s.to_s.split.first(wanted.size) == wanted } }
+    end
+
     # Weapon skills combat-trainer will rotate: a named weapon, or Brawling with
     # an empty entry (unarmed). Other empty entries are misconfigurations.
     def weapon_configured?(skill)
@@ -199,6 +206,7 @@ module TrainingAudit
       when 'weapon_training_any' then !configured_weapons.empty?
       when 'crossing_training' then crossing_training.include?(skill)
       when 'hunting_info' then !hunting_info.empty?
+      when /\Ablock:(.+)\z/ then block_runs?(Regexp.last_match(1))
       when /\A(\w+)\.(.+)\z/
         section = @settings[Regexp.last_match(1)]
         return false unless section.is_a?(Hash) && section.key?(Regexp.last_match(2))
@@ -207,7 +215,10 @@ module TrainingAudit
         !(value.nil? || value == false || (value.respond_to?(:empty?) && value.empty?))
       else
         section = @settings[via]
-        section.is_a?(Hash) ? section.key?(skill) : Array(section).include?(skill)
+        return section.key?(skill) if section.is_a?(Hash)
+
+        # Lists hold skill names, or spell entries that name their skill (offensive_spells).
+        Array(section).any? { |item| item.is_a?(Hash) ? item['skill'] == skill : item == skill }
       end
     end
   end

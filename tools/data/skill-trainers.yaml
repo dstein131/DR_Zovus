@@ -7,7 +7,9 @@
 #         indirect = the skill learns as a side effect of the script running
 # via:    profile key that must be set for the trainer to be "configured":
 #         weapon_training (skill is a key), weapon_training_any, crossing_training (skill in list),
-#         training_spells (skill is a key), hunting_info, section.key, or always.
+#         training_spells / combat_spell_training (skill is a key), offensive_spells (an entry
+#         names the skill), hunting_info, section.key, block:COMMAND (a training_list block starts
+#         a script command beginning with these words), or always.
 # scheduled_by: scripts that can appear in a t2 training_list block and own this trainer.
 #
 # Skillset names follow the in-game EXP groups. Empathy is the guild skill
@@ -104,6 +106,9 @@ skills:
       - { script: crossing-training, mode: direct, via: crossing_training, status: inferred,
           requires: ["attunement rooms in town data (Crossing has them)", "exp_timers Attunement default 130s"],
           note: "runs attunement (perceive mana walk) or research (line 169)" }
+      - { script: attunement, mode: direct, via: "block:attunement", status: unverified,
+          requires: ["attunement_rooms in town data (Crossing has 16)"],
+          note: "PERCEIVE walk; exits after attunement_target_increment mindstates or the rooms= limit" }
       - { script: magic-training, mode: indirect, via: training_spells, status: inferred, scheduled_by: [magic-training, crossing-training] }
   Arcana:
     skillset: Magic
@@ -129,6 +134,10 @@ skills:
       - { script: magic-training, mode: direct, via: training_spells, status: inferred,
           scheduled_by: [magic-training, crossing-training],
           requires: ["known spell per skill in training_spells", "magic_training_room", "mana/concentration headroom"] }
+      - { script: combat-trainer, mode: direct, via: combat_spell_training, status: unverified,
+          scheduled_by: [hunting-buddy, combat-trainer],
+          requires: ["known spell per skill in combat_spell_training", "one attended cast per spell"],
+          note: "check_training (line 2469); one cast per combat_spell_timer below magic_exp_training_max_threshold" }
   Warding: *self_magic
   Utility: *self_magic
   Sorcery:
@@ -144,6 +153,9 @@ skills:
     trainers:
       - { script: crossing-training, mode: direct, via: crossing_training, status: inferred,
           requires: ["athletics climb rooms in town data", "stops at mindstate >= 30"], note: "train_athletics (line 162)" }
+      - { script: athletics, mode: direct, via: "block:athletics", status: unverified,
+          requires: ["hometown Crossing; at 450+ ranks it practices climbing at Arthelun rocks"],
+          note: "exits at +15 mindstates or 29/34" }
   Perception:
     skillset: Survival
     trainers:
@@ -177,6 +189,9 @@ skills:
     trainers:
       - { script: crossing-training, mode: direct, via: crossing_training, status: inferred,
           requires: ["forage/collect area; mine_for_outdoorsmanship optional"], note: "train_outdoorsmanship (lines 187-191)" }
+      - { script: outdoorsmanship, mode: direct, via: "block:outdoorsmanship", status: unverified,
+          requires: ["an outdoor room (room=851, the base safe room)", "forage_item (base: rock)"],
+          note: "COLLECT loop; exits at the mindstate goal or attempt limit" }
   Skinning:
     skillset: Survival
     trainers:
@@ -190,11 +205,18 @@ skills:
     trainers:
       - { script: crossing-training, mode: direct, via: crossing_training, status: inferred,
           requires: ["study book or art supplies in hometown", "stops at mindstate >= 30"], note: "train_scholarship (line 201)" }
+      - { script: study-art, mode: direct, via: "block:study-art", status: unverified,
+          requires: ["Crossing art gallery rooms from data/base-art.yaml"],
+          note: "STUDY each artwork; exits at 30/34 or when the gallery is done; starts performance in the background" }
   Appraisal:
     skillset: Lore
     trainers:
       - { script: crossing-training, mode: direct, via: crossing_training, status: inferred,
           requires: ["appraisal_training list (pouches, gear, art, bundle, zills)"], note: "train_appraisal (line 158)" }
+      - { script: appraisal, mode: direct, via: "block:appraisal", status: unverified,
+          requires: ["appraisal_training (base default: art, which runs study-art appraisal)"],
+          note: "one pass of the list; exits at 30/34" }
+      - { script: study-art, mode: indirect, via: "block:study-art", status: unverified }
   Performance:
     skillset: Lore
     trainers:
@@ -221,3 +243,10 @@ skills:
       - { script: crossing-training, mode: direct, via: crossing_training, status: inferred,
           requires: ["(Empathy + Attunement)/2 >= 75 ranks (line 657)", "perceive_health_rooms in town data"],
           note: "walks perceive_health_rooms; no patient contact" }
+      - { script: attunement, mode: direct, via: "block:attunement health", status: unverified,
+          requires: ["perceive_health_rooms in town data (Crossing has 10)", "a living being sensed in the room"],
+          note: "PERCEIVE HEALTH walk for Empaths; exits after attunement_target_increment mindstates or the rooms= limit" }
+      - { script: combat-trainer, mode: direct, via: training_abilities.Perc Health, status: unverified,
+          scheduled_by: [hunting-buddy, combat-trainer],
+          requires: ["a living being in range; constructs have no life essence"],
+          note: "sends perc heal (line 3991) on the configured cooldown while Empathy is below combat_training_abilities_target" }

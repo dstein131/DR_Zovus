@@ -42,7 +42,7 @@ Tags: **Confirmed** = read in installed code or observed live for Zovos;
 | --- | --- | --- |
 | Deploy tooling does not manage the T2 profile | Confirmed | `tools/RuntimeFiles.ps1` specs cover only `Zovos-setup.yaml` and `zovos-status.lic`. `Zovos-t2.yaml` was copied by hand with ad-hoc backups in `.local\backups`, so `status.ps1` cannot detect drift in it. |
 | Stale "nothing enabled" statements | Confirmed | `README.md`, `docs/architecture.md`, `docs/roadmap.md`, `docs/combat-empath.md` and `docs/character.md` describe a defaults-only setup. A construct hunt has been live since 2026-12-01. Updated where cheap; the roadmap gates remain valid. |
-| `check_yaml.rb` still enforces `Zovos-setup.yaml == {}` | Confirmed | Correct today; all settings live in the `t2` suffix. Plain `,t2` therefore idles (no `training_list` in setup) — `,t2 t2` is required. |
+| `check_yaml.rb` limits `Zovos-setup.yaml` to reviewed keys | Confirmed | Since 2026-12-01 the starter profile carries the worn cambrinth staff, the healing waggle sets (`healing`, `healme`, `vh`) and the Guardian Spirit buff, because plain `,healme`, `,healer` and `,buff` read only that file and every hunt profile inherits it. It still has no `training_list`, so plain `,t2` idles — `,t2 t2` is required. |
 | Upstream pins vs installed copies | Requires Live Verification | `docs/upstream-reference.md` pins DR-Scripts `3f9f78a`; the installed `validate.lic` has a `warn_unknown_keys` check and `t2.lic` has `t2_no_kill`, which suggest a newer tree. This audit used the **installed** files as the source of truth. Run `;lich5-update --sync=dr-scripts` status checks manually before relying on the pins. |
 | `t2_after_shutdown: []` overrides base `gosafe`/`sell-loot` | Confirmed | Intended for first trials, but a controlled `$T2.shutdown` leaves the character in the hunting area. Document or re-enable `gosafe` after the return route is verified. |
 | No test covered profiles until now | Confirmed | `tests/unit/status_test.rb` only tests the status script. `tests/unit/training_audit_test.rb` now covers parsing, coverage, scheduling conflicts, comparison, TDP assumptions and ownership checks (21 tests, 324 assertions). |
@@ -147,8 +147,9 @@ skill has a known DR-Scripts owner; none needs a custom trainer.
 3. **Light Thrown** (configured but not learning), **Skinning** (target not
    skinnable), **Tactics** (ability not enabled).
 4. **Crafting disciplines** need tools, materials and separate approval.
-5. **Guardian Spirit, healing others, Empathy manipulation**: manual only by
-   project rule; not scheduled.
+5. **Healing others, Empathy manipulation**: manual only by project rule;
+   not scheduled. Guardian Spirit is script-cast in every hunt since
+   2026-12-01 by operator decision (see `docs/combat-empath.md`).
 
 ## 5. T2 scheduling findings
 
@@ -159,9 +160,10 @@ skill has a known DR-Scripts owner; none needs a custom trainer.
 | Child ownership is clean: T2 kills only scripts it launched (`stop_launched_scripts`, honoring `t2_no_kill`), hunting-buddy stops combat-trainer on exit (`hunting-buddy.lic` 57). No block starts both hunting-buddy and combat-trainer (the audit tool errors on that). | Confirmed |
 | No back-off on child failure: if hunting-buddy exits early (missing fare, unreachable zone), T2 rescans immediately and relaunches. Only "nothing eligible" sleeps 60 s. Attended operation is the mitigation. | Confirmed |
 | Repeated low-yield cycles: combat-trainer rotates all 15 weapons in each 30-min hunt (~2 min each). Light Thrown consumes a slice with zero gain; Brawling learns slowly (impact-resisted). | Confirmed |
-| Suffix confusion: plain `,t2` loads only `Zovos-setup.yaml` (empty) and idles with avoid/awaken side effects from base defaults. Always `,t2 t2`. | Confirmed |
+| Suffix confusion: plain `,t2` loads only `Zovos-setup.yaml` (no `training_list`) and idles with avoid/awaken side effects from base defaults. Always `,t2 t2`. | Confirmed |
 | `exp_timers` cooldowns are unused at T2 level; fine for a single hunt block, needed once town skills with long cooldowns (Locksmithing 600 s, First Aid 400 s) are added. | Inferred |
 | crossing-training's own cap is `crossing_training_max_threshold: 28`, lower than T2's 32; a town block with `start: 32` would be re-entered repeatedly for skills parked at 28–31. Use `start: 28` for town blocks or raise the cap. | Confirmed (code), Inferred (effect) |
+| `crossing-training` never exits: its main loop idles when skills are capped and only stops on an external `stop` call (lines 75–90). T2 waits for each child to finish (`execute_actions`), so a T2 block that starts it would hang T2 for good. Since 2026-12-01 the profile uses one terminating script per town skill instead, each with an `exp_timers` cooldown. | Confirmed (code) |
 
 ## 6. Combat Empath concerns
 
@@ -181,7 +183,11 @@ skill has a known DR-Scripts owner; none needs a custom trainer.
   `perceive_health_rooms` without patient contact; `healme`/`healer` remain
   manual. Shock status must be confirmed clear before any trial (cassava
   root `TOUCH` messages, 0–8). **Inferred.**
-- **Guardian Spirit**: no upstream lifecycle control; manual only. **Confirmed.**
+- **Guardian Spirit**: no upstream lifecycle control. Since 2026-12-01 the
+  shared profile casts it through `buff_spells` in every hunt and orders the
+  warrior aggressive after each cast (operator decision); targeting, stopping and
+  dismissal stay manual. **Confirmed (code), Requires Live Verification
+  (recast and order behavior).**
 - **Resources**: nothing casts today, so mana/concentration budgets are
   unmeasured. Record `PERCEIVE`/`INFO` before enabling magic-training.
   **Requires Live Verification.**
@@ -288,13 +294,30 @@ All use supported DR-Scripts keys. The candidate file is
 ## 10. Items requiring verification from the live character
 
 Resolved on 2026-12-01: `TDP INFO` (X values, Parry counts, pool totals),
-`EXP CIRCLE` (Empathy only), `exp skill LT` after a `whip` round (0/34).
+`EXP CIRCLE` (Empathy only), `exp skill LT` after a `whip` round (0/34),
+and `SPELLS` (33 spells, 15 feats). The spell list is configured in
+`profiles/Zovos-t2.yaml` (and mirrored in the proposed profile) as
+`combat_spell_training` (Refresh, Manifest Force, Blood Staunching) and
+`offensive_spells` (Strange Arrow, Lethargy); installed on 2026-12-01 with
+the first casts still to be watched.
 
 Still open:
 
 - Throwing-club retrieval when combat-trainer throws it for Light Thrown.
-- `SPELLS` and `PERCEIVE`: known Augmentation/Warding/Utility spells, mana,
-  concentration; whether `magic_training_room` is needed.
+- One attended cast of each drafted spell; whether Lethargy teaches
+  Debilitation on a construct; mana and concentration headroom at the
+  `DISCERN`-derived amounts; the staff's capacity by `APPRAISE` (200 mana
+  is from Elanthipedia) and that it charges while worn.
+- One attended `,healme` run on a real wound, and a `friends` list before
+  `,healer` treats anyone.
+- Whether `Perc Health` (added to the hunt 2026-12-01) moves Empathy in the
+  lachmate estate, where every creature is a construct.
+- A first attended run of each town block enabled 2026-12-01: the perceive
+  health and attunement walks, climbing practice at Arthelun rocks,
+  collecting in room 851, the art gallery, and out-of-combat casting; and
+  that go2 gets from the lachmate estate back to Crossing with fare on hand.
+- `PERCEIVE` and whether `magic_training_room` is needed for the
+  out-of-combat magic block.
 - Shock status (cassava root `TOUCH`) before any new offensive or healing trial.
 - Owned instrument, study book, compendium, appraisal items, training boxes.
 - Crossing routes for `perceive_health_rooms`, attunement and athletics

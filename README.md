@@ -34,8 +34,8 @@ before YAML loading, see [troubleshooting](docs/troubleshooting.md).
 
 | Area | Purpose |
 |---|---|
-| [`profiles/`](profiles/) | `Zovos-setup.yaml` (empty mapping, inherits defaults) and `Zovos-t2.yaml` (the attended hunt profile, loaded with `,t2 t2`). `proposed/` holds candidate changes that are never deployed. |
-| [`scripts/custom/`](scripts/custom/) | `zovos-status.lic` maps to Lich's `scripts\custom\zovos-status.lic`. Manually type `,zovos-status` in Genie after setup. It sends no commands to the game. |
+| [`profiles/`](profiles/) | `Zovos-setup.yaml` (shared settings every script reads: the worn cambrinth staff, the healing spell sets for `,healme` and `,healer`, and the Guardian Spirit buff for every hunt) and `Zovos-t2.yaml` (the attended hunt profile, loaded with `,t2 t2`). `proposed/` holds candidate changes that are never deployed. |
+| [`scripts/custom/`](scripts/custom/) | `zovos-status.lic` maps to Lich's `scripts\custom\zovos-status.lic`. Manually type `,zovos-status` in Genie after setup. It sends no commands to the game. `zovos-titles.lic` remembers your titles across every category so you can search them and choose one by name (`,zovos-titles scan`, `find <text>`, `pre <title>`); it is copied in by hand, not by `deploy.ps1`. |
 | [`character/`](character/) | Reported baseline and private snapshots (ignored by Git). `ruby tools/training_audit.rb import` builds one from pasted `EXP ALL` output. |
 | [`config/`](config/), [`tools/`](tools/) | Machine-local configuration, discovery, validation, managed-file operations, and the offline `training_audit.rb` coverage/TDP report. |
 | [`tests/`](tests/), [CI](.github/workflows/validate.yml) | Ruby syntax, mocked Lich state, YAML, and Windows filesystem fixture tests. No game connection or deployment. |

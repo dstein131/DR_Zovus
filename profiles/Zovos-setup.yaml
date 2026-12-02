@@ -1,3 +1,72 @@
-# Intentionally inherits DR-Scripts defaults. This is not a hunting profile.
-# Add only verified character settings after capturing the baseline.
-{}
+# yaml-language-server: $schema=none
+# Shared settings for every Zovos script. Plain ",healme", ",healer" and
+# ",buff" read only this file; suffix profiles such as t2 add to it. It names
+# no hunting zone or training list. tools/check_yaml.rb lists the reviewed keys.
+
+# Worn cambrinth (gnarled khor'vela staff). Capacity from Elanthipedia's item
+# page (200 mana); Arcana 790 is enough to charge it while worn.
+cambrinth: "khor'vela staff"
+cambrinth_cap: 200
+
+# healer.lic treats only these characters. Empty means nobody.
+friends: []
+
+# Guardian Spirit (cyclic, prep 5-25) in every hunt: combat-trainer summons
+# the warrior and recasts it when it drops. It arrives passive, so the order
+# after each cast sets it aggressive: it then attacks any creature in the
+# room, including other people's warriors. The reply text to that order is
+# unverified; the matches only end the wait.
+buff_spells:
+  Guardian Spirit:
+    use_auto_mana: true
+    after:
+      - message: command warrior to behavior aggressive
+        matches:
+          - warrior
+          - Command what
+          - You can't
+          - You cannot
+
+# magic-training.lic (out of combat) reads only this file. Room 851 is the
+# base safe room, Wilds, Pine Needle Path, where the upstream town trainer
+# also casts.
+magic_training_room: 851
+training_spells:
+  Augmentation:
+    name: Refresh
+    use_auto_mana: true
+  Warding:
+    name: Manifest Force
+    use_auto_mana: true
+  Utility:
+    name: Blood Staunching
+    use_auto_mana: true
+# Spell amounts come from the game's own DISCERN (use_auto_mana).
+waggle_sets:
+  # healme.lic: self-healing, worst wound first.
+  healing:
+    Heal:
+      use_auto_mana: true
+    Heal Wounds:
+      use_auto_mana: true
+    Heal Scars:
+      use_auto_mana: true
+    Vitality Healing:
+      use_auto_mana: true
+    Blood Staunching:
+      use_auto_mana: true
+    Flush Poisons:
+      use_auto_mana: true
+    Cure Disease:
+      use_auto_mana: true
+  # healer.lic recasts this set to keep passive self-healing up.
+  healme:
+    Heal:
+      use_auto_mana: true
+  # healer.lic vitality healing; values from the script's own example.
+  vh:
+    Vitality Healing:
+      mana: 5
+      cambrinth:
+        - 5
+      prep_time: 3

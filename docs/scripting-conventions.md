@@ -29,7 +29,10 @@ literal paths to filesystem operations.
   retries. Never log credentials, account data or full transcripts.
 - Do not hide runtime exceptions. Distinguish invalid inputs and unavailable
   state from defects. `zovos-status` has no waits, retries or dependent
-  scripts to cancel or clean up. A longer script must clean up only resources
+  scripts to cancel or clean up. `zovos-titles` sends one `TITLE PRE LIST`
+  per category, waits at most two seconds for each list, saves nothing from
+  a failed or stopped scan, and is stopped with `;kill zovos-titles`. A
+  longer script must clean up only resources
   it owns, and document how to stop it under Lich.
 
 For future text parsing, capture representative and adversarial *synthetic

@@ -4,7 +4,7 @@ See the [training coverage audit](training-coverage-audit.md) for the
 2026-12-01 skill matrix, T2 findings, TDP model and roadmap; this page keeps
 the operating rules and the current hunt notes.
 
-This is a plan for **attended**, operator-selected sessions. `Zovos-setup.yaml` stays `{}`; the active settings live in the `t2` suffix profile. See the [upstream capability matrix](upstream-reference.md#capability-matrix) and [Combat Empath rules](combat-empath.md).
+This is a plan for **attended**, operator-selected sessions. `Zovos-setup.yaml` holds only the shared cambrinth and healing spell sets; the hunt settings live in the `t2` suffix profile. See the [upstream capability matrix](upstream-reference.md#capability-matrix) and [Combat Empath rules](combat-empath.md).
 
 ## Establish a baseline before choosing activities
 
@@ -39,17 +39,25 @@ Begin with manual selection. Revisit `t2` only after at least two individually p
 
 [`Zovos-t2.yaml`](../profiles/Zovos-t2.yaml) is an opt-in, repository-only
 profile. T2 selects a weapon or town block by learning state. `hunting-buddy`
-passes the `t2` suffix to `combat-trainer`, which rotates 15 weapon skills;
-`crossing-training` uses that same suffix for the listed town skills. The
+passes the `t2` suffix to `combat-trainer`, which rotates 15 weapon skills.
+Town skills each have their own block and their own terminating script
+(`attunement health`, `attunement`, `athletics`, `outdoorsmanship`,
+`study-art`, `appraisal`, `magic-training`); `crossing-training` is not used
+because it never exits and T2 waits for each child to finish. The
 four worn armor pieces and shield are the `standard` set, not conditions
 that force a new hunt. Melee and Missile Mastery learn alongside their
-applicable weapon attacks, not as separate rotation entries. Spell training,
-crafting, and other tool- or route-dependent skills are not configured.
+applicable weapon attacks, not as separate rotation entries. Since
+2026-12-01 the hunt also casts one training spell per magic skill
+(`combat_spell_training` and `offensive_spells`, mana from `DISCERN`,
+charged through the worn khor'vela staff). Out-of-combat spell training, crafting, and other tool- or
+route-dependent skills are not configured.
 
 The weapon block is enabled at `start: 32` with a 30-minute hunt of
 standard gigantic lachmates (`gigantic_lachmate`, construct mode,
-`stop_on` all 15 weapons, `health_threshold: 60`). The town block remains
-`start: 0` until its routes and tools are verified. The route from Crossing
+`stop_on` all 15 weapons, `health_threshold: 60`). Since 2026-12-01 nine
+town blocks sit before it at `start: 20` (Empathy 25) with `exp_timers`
+cooldowns of 10–15 minutes, enabled from the installed scripts' code; none
+has had an attended first run yet. The route from Crossing
 uses Alfren's Ferry via `bescort`, which needs fare on hand
 (`bescort_fare_handling` is off, so it will not visit a bank).
 
