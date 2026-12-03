@@ -110,9 +110,10 @@ and favors are not in `EXP ALL`.
 Which skills the game counts as "edged" and "blunt" is taken from the skill
 names. `ruby tools/training_audit.rb titles` prints this table from a
 snapshot and also tracks Hodierna's Fist, Fury's Touch, Faebound and
-Dreadnaught. Dreadnaught requires 850 in a weapon and 730 in armor, well
-above the recorded 530 and 613. After scanning, `,zovos-titles find <name>`
-shows whether the game offered a title.
+Dreadnaught. The audit checks Dreadnaught against 850 in a weapon and 730
+in worn armor. The snapshot is 320 ranks short in Small Blunt and 121 short
+in Light Armor; Shield Usage does not count for that requirement. After
+scanning, `,zovos-titles find <name>` shows whether the game offered a title.
 
 ### Armor
 
