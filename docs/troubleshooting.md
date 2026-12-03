@@ -61,10 +61,29 @@ refuses `PLAY`, and the search is cut short, so it resumes at every start.
 A "dirtiness may affect your performance" reply also ends the search early,
 on a song that is too easy.
 
-Run `,performance checksong` once while standing still with clean zills. It
-steps through the list in one go, exits by itself, and later starts send a
-single `play`. Lich saves the variable within five minutes or on a normal
-exit.
+For Zovos's worn zills at roughly 593 Performance, start with `concerto`,
+not `folk`. The [zills learning chart](https://drwiki.play.net/Play_command#Song_Learning_Levels)
+suggests concerto at this rank. On another Lich installation, with T2 and
+other trainers stopped and the zills worn, set the same starting song in
+Genie:
+
+```text
+,vars set instrument=zills
+,vars set song=concerto
+```
+
+Set `instrument` first: Lich's [song helper](https://github.com/elanthia-online/lich-5/blob/a67fe48358cfb6142a3816fd0d254aee09b0e485/lib/dragonrealms/commons/common.rb#L962)
+clears the cached song when the instrument changes. These are per-character
+Lich variables, not YAML settings. Lich saves them within five minutes or on
+a normal exit. Concerto is a starting point, not a hard override: the helper
+still adjusts difficulty based on the game's reply.
+
+Verify in a safe room with clean zills: run `EXP SKILL PERFORMANCE`, play
+`PLAY CONCERTO ON MY ZILLS` for several pulses, check the mindstate again,
+then `STOP PLAY`. Aim for "with only the slightest hint of difficulty." If
+concerto is effortless, try `concerto masterful`; if you struggle, try
+`concerto halt`. Save a better song with `,vars set song=<song>`. For a full
+search instead, run `,performance checksong` on its own, not while climbing.
 
 ## Conflict or interrupted write
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Start Zovos's zills training at `concerto` instead of cached `folk`. Document
+  how to set the Lich variable on another PC and check Performance learning.
 - Fix T2 starving the hunt: with the town blocks first, a 7-hour session ran
   74 town blocks and no hunt, Warding or Utility block. The hunt is now the
   first block, gated by Small Blunt with a 25-minute cooldown, and the two
