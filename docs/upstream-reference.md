@@ -53,7 +53,31 @@ Recommended discovery boundary: manually inspect [INFO (stats, TDPs, concentrati
 
 The merge is **top-level replacement**, not a recursive merge of nested maps/lists. `union_keys` is the explicit exception where both values are arrays; it preserves unique entries from both. YAML anchors are a within-file YAML feature, not cross-file inheritance. The loader can choose `DATA_DIR\<game>` if it contains **all three** of `base.yaml`, `base-empty.yaml`, and the character setup file. The pinned validator instead enumerates `SCRIPT_DIR\profiles`, so verify the resolved profile directory before relying on its output. `get_data` loads `base-<type>.yaml` under `SCRIPT_DIR\data`, with `data\custom` taking precedence by basename. Current runtime parsing uses `YAML.unsafe_load`: use trusted files only.
 
-`Zovos-setup.yaml` began as **`{}`** and since 2026-12-01 holds only reviewed shared keys: the worn cambrinth staff, `friends`, and the `healing`, `healme` and `vh` waggle sets. It is not a kill switch; [`base.yaml`][base] still supplies defaults (including a hometown and loot settings). The [generic Empath sample][empath-sample] and the [Rizzoli setup][rizzoli]/[backtraining][rizzoli-back] examples illustrate supported settings and profiles, not Zovos's spells, equipment, thresholds, or safe rooms.
+`Zovos-setup.yaml` holds the shared spell, cambrinth, textbook and
+daily-box settings. It is not a kill switch; [`base.yaml`][base] still
+supplies defaults. The [generic Empath sample][empath-sample] and the
+[Rizzoli setup][rizzoli]/[backtraining][rizzoli-back] examples illustrate
+supported settings and profiles, not Zovos's spells, gear or safe rooms.
+
+In the installed Lich 5.25.0 and DR-Scripts inspected for the December 3
+changes:
+
+- `t2.lic` restarts scanning after the first child returns and only
+  applies an ordinary cooldown to a single skill key. `$T2.shutdown`
+  is checked between blocks, not during the child.
+- `hunting-buddy.lic` loads and queues hunts from each suffix, appends the
+  hunt's suffix to combat-trainer args if missing, and restores the
+  equipment set from its own settings after returning. `$HUNTING_BUDDY.stop_hunting`
+  requests orderly cleanup; a forced kill is not an exit route.
+- `magic-training.lic`, `first-aid.lic` and `locksmithing.lic` call
+  `get_settings` without a suffix. The last uses `training_box_list` for
+  daily trainers and only enters the live-box branch with `pick_live_boxes`
+  enabled. The installed daily trainer loop enumerates matching boxes
+  by ordinal, so one selector covers both identical trainers.
+- The installed `DRCA.cast_spell?` accepts the pre-prep, post-prep,
+  pre-cast and post-cast lifecycle hook. `check_discern` can fall back to
+  one mana on an unrecognized result; the stationary trial refuses that
+  fallback rather than treating it as confirmation.
 
 Offline YAML parsing checks structure only. In an explicitly approved, attended Lich session with the actual DR bundle available, `;validate` or `;validate verbose` checks file naming, syntax, many resolved settings, curated-script shadows and unknown keys; applicable `hunting_file_list` entries are also checked. The pinned [`validate.lic`][validate] passes flex suffix arguments to `get_settings`; the [validator wiki](https://github.com/elanthia-online/dr-scripts/wiki/Validate-Settings) describes this form. Warnings for unconfigured workflows are not evidence of readiness. A clean validation result cannot establish creature classification, equipment availability, live resource limits, or safe exits.
 
@@ -67,7 +91,7 @@ Invocation is a reference to inspected upstream syntax, **not authorization or a
 | Hunt orchestration | [`hunting-buddy`][hb], `;hunting-buddy [suffix]` | `hunting_info` or configured `hunting_file_list`, hunting/town data, map, `combat-trainer`, chosen before/during/after hooks | Picks rooms and starts live combat plus hooks. Mindstates, duration and box stops do not validate safety. Verify child shutdown and do not stack with another supervisor. |
 | Combat, defense, weapon rotation/backtraining | [`combat-trainer`][ct], `;combat-trainer [d#] [r#] [construct] [undead] [innocence] [debug] [suffix]` | Reviewed `weapon_training`, `gear`, `gear_sets`, training configuration, sets/containers, target class, defense viability; `d#` is dance threshold, `r#` is range/retreat threshold | `construct` bypasses an offense gate; `undead` tests active Absolution, not target classification. Upstream rotation; separate main/back profiles only after real ranks and kit. Exclusive combat/casting/hands ownership. |
 | General survival/lore and Empathy | [`crossing-training`][crossing], `;crossing-training [suffix]` | `crossing_training`, `hometown`, appropriate `training_rooms`/`safe_room`, selected skill settings and child scripts; Empathy walking uses town `perceive_health_rooms` with a script rank gate | Can move and cast; locality and activity support vary. Inspect enabled actions rather than treating it as idle background. Reuse for confirmed skills. |
-| Activity selection | [`t2`][t2], `;t2 [nodelay] [suffix]`; [`training-manager`][manager], `;training-manager [skip]` | T2 `training_list` maps skills and start thresholds to child scripts; manager uses hometown, `training_manager_hunting_priority` and other routine settings | T2 has child ownership and shutdown hooks (base defaults include `gosafe` and `sell-loot`). Manager can mix hunts, town, repairs/sales and starts by awakening. Both deferred; select activities manually first. |
+| Activity selection | [`t2`][t2], `;t2 [nodelay] [suffix]`; [`training-manager`][manager], `;training-manager [skip]` | T2 `training_list` maps skills and start thresholds to child scripts; manager uses hometown, `training_manager_hunting_priority` and other routine settings | T2 has child ownership and shutdown hooks (base defaults include `gosafe` and `sell-loot`; Zovos clears these). The manager is not used. Prove each activity manually first. |
 | Magic practice | [`magic-training`][magic], `;magic-training [minutes] [comma-separated skills]` | `training_spells` (fallback `magic_training`), `magic_training_room`, actual spellbook, mana, concentration and tools; parser accepts Augmentation, Warding, Utility, Sorcery overrides | Not a TM/Debilitation target trainer. Can move and cast; mutually exclusive with buffs/healing/combat using the same cast slot or cyclic. Configure, no replacement. |
 | Spell preparation / buff sets | [`cast`][cast], `;cast <abbrev> [mana] [target]` plus script options; [`buff`][buff], `;buff [set-name]`, `;buff list` and `;buff set=<set-name>` to inspect; also `force`/`strict` options | `cast` uses spell data and optional per-spell settings; `buff` uses `waggle_sets`, `default` when no set selected, and mana/concentration thresholds | `Waggle` is the Ruby class in `buff.lic`, not a standalone DR-Scripts entry. Do not assume `;waggle` resolves. No `strict` for first trials; it keeps trying to stick buffs. Verify effect and expiry. |
 | Self-healing | [`healme`][healme], `;healme` (also `debug`, keep list, severity threshold) | `waggle_sets.healme` or `empath_healing`, known healing spells and sufficient resources; combat trainer has separate `empath_healing` logic | Active casts/healing, not read-only. No concurrent heal/cast workflows. Reuse after testing actual availability; keep diagnosis/reporting separate. |

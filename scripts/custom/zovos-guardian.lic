@@ -2,23 +2,29 @@
 Watch a script-cast Guardian Spirit during a hunt. Sends no game commands.
 
 How to use:
-  ;zovos-guardian
+  ;zovos-guardian [crowd=<number>]
 
 Meant to run beside a hunt, started and stopped by hunting-buddy:
     hunting_info:
       - :zone: ...
         during:
           - zovos-guardian
+          # or, where a crowd is dangerous:
+          # - zovos-guardian crowd=3
 
 Every five seconds it reads Lich's cached state and warns, once per episode:
   * Guardian Spirit is active but no warrior has been in the room for 30
     seconds (lost, killed or left behind). combat-trainer recasts only when
     the spell itself drops.
   * Guardian Spirit dropped three times within ten minutes.
-  * Another player is in the room while a warrior is. An aggressive warrior
-    attacks other players' warriors; the names are not logged.
+  * Another player is in the room while a warrior is. The profiles order the
+    warrior to behave defensively; an aggressive one attacks other players'
+    warriors. The names are not logged.
 
-It only reports; the operator decides. It exits when hunting-buddy stops it,
+With crowd=<number> it also ends the hunt when that many creatures (the
+warrior not counted) are in the room: it asks hunting-buddy to stop
+($HUNTING_BUDDY.stop_hunting), which stops combat-trainer and walks back to
+the safe room. Everything else it only reports. It exits when hunting-buddy stops it,
 when neither hunting-buddy nor combat-trainer has run for a minute, or after
 four hours. Stop it by hand with ;kill zovos-guardian.
 =end
@@ -43,8 +49,10 @@ guardian = lambda do
     log.call('WARN', 'No active DragonRealms character stream.')
     next
   end
-  unless Script.current.vars.empty?
-    log.call('WARN', 'Usage: ;zovos-guardian (no arguments)')
+  argument = Script.current.vars.empty? ? '' : Script.current.vars[0].to_s.strip
+  crowd = argument[/\Acrowd=([1-9]\d*)\z/, 1]&.to_i
+  unless argument.empty? || crowd
+    log.call('WARN', 'Usage: ;zovos-guardian [crowd=<number>]')
     next
   end
 
@@ -52,21 +60,38 @@ guardian = lambda do
   missing_for = 0
   missing_warned = false
   crowded = false
+  swarmed = false
   was_active = false
   drops = []
   idle_for = 0
-  counts = { 'missing' => 0, 'drops' => 0, 'crowded' => 0 }
+  counts = { 'missing' => 0, 'drops' => 0, 'crowded' => 0, 'swarmed' => 0 }
   before_dying do
     log.call('INFO', "Watched for #{elapsed / 60} min: warrior missing #{counts['missing']} times, " \
-                     "spell dropped #{counts['drops']} times, room shared #{counts['crowded']} times.")
+                     "spell dropped #{counts['drops']} times, room shared #{counts['crowded']} times#{crowd ? ", hunt ended for a crowd #{counts['swarmed']} times" : ''}.")
   end
-  log.call('INFO', "Watching #{spell}. This script only reports; it sends nothing to the game.")
+  log.call('INFO', "Watching #{spell}#{crowd ? " and ending the hunt at #{crowd} creatures" : ''}. It sends nothing to the game.")
 
   loop do
     spells = DRSpells.active_spells
     active = spells.is_a?(Hash) && spells.key?(spell)
     warrior = DRRoom.npcs.include?('warrior')
     others = (DRRoom.pcs - DRRoom.group_members).size
+    creatures = DRRoom.npcs.count { |npc| npc != 'warrior' }
+
+    if crowd && creatures >= crowd
+      unless swarmed
+        swarmed = true
+        counts['swarmed'] += 1
+        if Script.running?('hunting-buddy') && $HUNTING_BUDDY.respond_to?(:stop_hunting)
+          $HUNTING_BUDDY.stop_hunting
+          log.call('WARN', "#{creatures} creatures in the room (limit #{crowd}). Asked hunting-buddy to end the hunt and walk back.")
+        else
+          log.call('WARN', "#{creatures} creatures in the room (limit #{crowd}) and hunting-buddy is not running: leave by hand.")
+        end
+      end
+    else
+      swarmed = false
+    end
 
     if was_active && !active
       counts['drops'] += 1
@@ -93,8 +118,8 @@ guardian = lambda do
       unless crowded
         crowded = true
         counts['crowded'] += 1
-        log.call('WARN', "#{others} other player(s) in the room with a warrior present. An aggressive warrior attacks other players' " \
-                         'warriors. COMMAND WARRIOR TO BEHAVIOR DEFENSIVE or PASSIVE is the quieter setting; nothing was sent.')
+        log.call('WARN', "#{others} other player(s) in the room with a warrior present. The profile orders it to behave defensively; " \
+                         'check with LOOK that it is not attacking their warrior; nothing was sent.')
       end
     else
       crowded = false

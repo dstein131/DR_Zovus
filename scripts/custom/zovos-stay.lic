@@ -1,0 +1,164 @@
+=begin
+Train magic and Performance without leaving the room.
+
+How to use:
+  ;zovos-stay [minutes]     default 30, at most 240
+
+For when the character has to stay where it is. In the room it was started
+in, it casts the out-of-combat training spells (training_spells in
+Zovos-setup.yaml) for whichever of those skills is learning least, as
+magic-training does but without walking to magic_training_room. When all of
+them are learning well it plays (performance noclean) instead, and when that
+is learning well too it waits.
+
+It never changes rooms or starts go2 or safe-room. It stops for injury,
+creatures, competing trainers, unknown state, or a room change. A prepared
+spell not started by this script is left alone. Stop with ;kill zovos-stay.
+
+Casting uses the same DRCA helpers and settings as magic-training. Each cast
+has a time limit and checks the room and safety again before casting.
+=end
+
+require 'timeout'
+
+stay = lambda do
+  log = lambda do |level, message|
+    respond("[#{Time.now.utc.strftime('%Y-%m-%dT%H:%M:%SZ')}] [#{level}] [zovos-stay] #{message}")
+  end
+  default_minutes = 30
+  max_minutes = 240
+  wait_seconds = 5
+  performance_goal = 28   # start playing below this learning state
+  rivals = %w[t2 hunting-buddy combat-trainer magic-training go2 zovos-train]
+
+  unless defined?(Script) && defined?(XMLData) && defined?(DRSkill) && defined?(DRStats) && defined?(DRCA) && defined?(DRRoom) && defined?(Room)
+    log.call('WARN', 'DragonRealms Lich 5 APIs are unavailable.')
+    next
+  end
+  unless XMLData.game.to_s.start_with?('DR') && !XMLData.name.to_s.empty?
+    log.call('WARN', 'No active DragonRealms character stream.')
+    next
+  end
+  argument = Script.current.vars.empty? ? '' : Script.current.vars[0].to_s.strip
+  minutes = argument.empty? ? default_minutes : argument[/\A[1-9]\d*\z/]&.to_i
+  unless minutes && minutes <= max_minutes
+    log.call('WARN', "Usage: ;zovos-stay [minutes] (1 to #{max_minutes}, default #{default_minutes})")
+    next
+  end
+  settings = get_settings
+  spells = settings.training_spells
+  unless spells.is_a?(Hash) && !spells.empty? &&
+         spells.all? { |skill, data| %w[Augmentation Warding Utility].include?(skill) && data.is_a?(Hash) &&
+                                      data['name'].is_a?(String) && data['abbrev'].is_a?(String) &&
+                                      !data['cyclic'] && !data['ritual'] && !data['runestone_name'] }
+    log.call('WARN', 'Expected configured noncyclic Augmentation, Warding or Utility training_spells.')
+    next
+  end
+  threshold = settings.magic_exp_training_max_threshold || 32
+  floor = [60, settings.health_threshold.to_i].max
+  room = -> { Room.current&.id }
+  clock = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }
+  home = room.call
+  unless home
+    log.call('WARN', 'Current room is unknown; not starting.')
+    next
+  end
+  safety = lambda do
+    busy = rivals.find { |name| Script.running?(name) }
+    next "#{busy} is running" if busy
+    next 'the room changed' if room.call != home
+    next 'a creature is present' unless DRRoom.npcs.empty?
+    next 'dead' if dead?
+    next 'stunned' if stunned?
+    next 'bleeding' if bleeding?
+    next 'wounded' if XMLData.respond_to?(:injuries) && XMLData.injuries.any? { |_part, injury| injury['wound'].to_i.positive? }
+    next 'health is unknown' unless DRStats.health.is_a?(Numeric)
+    next "health #{DRStats.health}% is below #{floor}%" if DRStats.health < floor
+
+    nil
+  end
+  if (reason = safety.call)
+    log.call('WARN', "Not starting: #{reason}.")
+    next
+  end
+
+  began = clock.call
+  deadline = began + minutes * 60
+  casts = Hash.new(0)
+  played = false
+  prepared_by_stay = nil
+  before_dying do
+    stop_script('performance') if played && Script.running?('performance')
+    if prepared_by_stay && prepared_by_stay.casecmp?(XMLData.prepared_spell.to_s)
+      put('release spell')
+    end
+  end
+  log.call('INFO', "Training #{spells.keys.join(', ')} here for #{minutes} minutes. This script does not move the character.")
+
+  why = catch(:stay_finished) do
+    check = lambda do
+      throw :stay_finished, 'time is up' if clock.call >= deadline
+      reason = safety.call
+      throw :stay_finished, reason if reason
+    end
+    wait = -> { pause [wait_seconds, deadline - clock.call].min if clock.call < deadline }
+
+    loop do
+      check.call
+      skill = spells.keys.select { |name| DRSkill.getxp(name) <= threshold }.min_by { |name| [DRSkill.getxp(name), DRSkill.getrank(name)] }
+      if skill.nil?
+        if DRSkill.getxp('Performance') < performance_goal && !Script.running?('performance')
+          played = start_script('performance', ['noclean'])
+          throw :stay_finished, 'performance did not start' unless played
+        end
+        wait.call
+        next
+      end
+
+      stop_script('performance') if played && Script.running?('performance')
+      if XMLData.prepared_spell != 'None' || Script.running?('performance') ||
+         DRStats.mana < settings.training_spell_mana_threshold || DRStats.concentration < settings.waggle_spells_concentration_threshold
+        wait.call
+        next
+      end
+
+      data = spells.fetch(skill)
+      begin
+        Timeout.timeout([90, deadline - clock.call].min) do
+          if data['use_auto_mana']
+            DRCA.check_discern(data, settings)
+            # The installed helper falls back to one mana on an unconfirmed reply.
+            throw :stay_finished, "DISCERN did not confirm mana for #{data['name']}" unless data['mana'].is_a?(Numeric) && data['mana'] > 1
+          end
+          check.call
+          throw :stay_finished, 'another spell is now prepared' unless XMLData.prepared_spell == 'None'
+
+          lifecycle = lambda do |phase, _spell, _settings|
+            check.call
+            if phase == 'pre-prep'
+              throw :stay_finished, 'another spell is now prepared' unless XMLData.prepared_spell == 'None'
+
+              prepared_by_stay = data['name']
+            elsif phase == 'pre-cast' && !prepared_by_stay.casecmp?(XMLData.prepared_spell.to_s)
+              throw :stay_finished, 'prepared spell no longer matches'
+            end
+          end
+          cast = DRCA.cast_spell?(data, settings, settings.waggle_force_cambrinth, lifecycle)
+          throw :stay_finished, "#{data['name']} cast was not confirmed" unless cast
+          throw :stay_finished, 'spell is still prepared after the cast' unless XMLData.prepared_spell == 'None'
+
+          prepared_by_stay = nil
+          casts[skill] += 1
+          waitrt?
+        end
+      rescue Timeout::Error
+        throw :stay_finished, "time limit reached while casting #{data['name']}"
+      end
+      pause 1
+    end
+  end
+  counts = casts.map { |skill, count| "#{skill} #{count}" }.join(', ')
+  log.call(why == 'time is up' ? 'INFO' : 'WARN', "Done: #{why}. Confirmed casts: #{counts.empty? ? 'none' : counts}.")
+end
+
+stay.call

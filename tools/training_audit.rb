@@ -11,9 +11,13 @@
 #   ruby tools/training_audit.rb plan --snapshot snap.yaml --profile ... --policy profiles/policy/Zovos-training.yaml
 #   ruby tools/training_audit.rb titles --snapshot snap.yaml [--policy profiles/policy/Zovos-training.yaml]
 #   ruby tools/training_audit.rb blocks --log zovos-train-Zovos.jsonl
+#   ruby tools/training_audit.rb schedule --profile profiles/Zovos-setup.yaml --profile profiles/Zovos-t2.yaml \
+#        [--hours 12] [--worst-case] [--log zovos-train-Zovos.jsonl]
 #
 # `report --policy` adds the plan sections to the full report. `blocks` reads
-# a copy of the log scripts/custom/zovos-train.lic writes in Lich's data folder.
+# a copy of the log scripts/custom/zovos-train.lic writes in Lich's data
+# folder. `schedule` replays the training_list the way T2 orders it; with
+# --log it uses each block's measured length.
 
 require 'optparse'
 require_relative 'lib/training_audit'
@@ -21,7 +25,9 @@ require_relative 'lib/training_audit'
 options = { profiles: [] }
 command = ARGV.shift
 parser = OptionParser.new do |o|
-  o.banner = 'Usage: ruby tools/training_audit.rb (import|report|plan|titles|blocks) [options]'
+  o.banner = 'Usage: ruby tools/training_audit.rb (import|report|plan|titles|blocks|schedule) [options]'
+  o.on('--hours N', Integer, 'Hours to replay with `schedule` (default 12)') { |v| options[:hours] = v }
+  o.on('--worst-case', 'Replay with every town block running to its max= limit') { options[:worst_case] = true }
   o.on('--exp-all PATH', 'Pasted EXP ALL text to import') { |v| options[:exp_all] = v }
   o.on('--character NAME', 'Character name recorded in an imported snapshot') { |v| options[:character] = v }
   o.on('--captured-utc TIME', 'ISO-8601 UTC capture time for an imported snapshot') { |v| options[:captured_utc] = v }
@@ -105,6 +111,12 @@ begin
   when 'blocks'
     abort 'blocks requires --log PATH' unless options[:log]
     write.call(TrainingAudit::BlockLog.load(options[:log]).to_markdown)
+  when 'schedule'
+    abort 'schedule requires at least one --profile' if options[:profiles].empty?
+    measured = options[:log] ? TrainingAudit::BlockLog.load(options[:log]).measured_minutes : {}
+    replay = TrainingAudit::ScheduleSimulation.new(TrainingAudit::Profile.load(options[:profiles], base: options[:base]),
+                                                   hours: options[:hours] || 12, measured: measured, worst_case: options[:worst_case] == true)
+    write.call(replay.to_markdown)
   else
     abort parser.help
   end

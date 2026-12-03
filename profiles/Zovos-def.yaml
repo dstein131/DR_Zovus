@@ -1,0 +1,61 @@
+# yaml-language-server: $schema=none
+# NOT part of ",t2 t2". A separate, attended trial hunt against Crauyarin
+# scuttlers, started by hand with ",hunting-buddy def". Not yet run in game.
+#
+# Why it exists: gigantic lachmates are level 80 and teach skills from 350 to
+# 550 ranks (Elanthipedia). Evasion 670, Shield Usage 613 and Parry Ability
+# 559 are past that, which is why the first recorded lachmate hunt moved them
+# 0-1 learning states, and the weapons (494-530) will pass 550 too. Scuttlers
+# are level 100 constructs teaching 515 to 725, on the same map.
+#
+# Why it is not the default: scuttlers attack at range and in melee, cast
+# Crystal Dart, and three or more in one room gain Enrichment, which can kill
+# outright (Elanthipedia, Crauyarin scuttler). This short trial sets a higher
+# low-health logout threshold. "zovos-guardian crowd=3" requests a stop at
+# its next poll; it cannot prevent an attack. Do not rely on it for escape.
+#
+# Pass only def to hunting-buddy: passing t2 as well queues the lachmate
+# hunts. combat-trainer loads t2 and then def for the encounter itself.
+health_threshold: 75
+sell_loot_skip_bank: true
+
+# The return to safe_room uses hunting-buddy's own settings. Match the worn
+# set in Zovos-t2.yaml so that return does not change armor.
+gear:
+  - :name: helm
+    :adjective: leather
+    :is_worn: true
+  - :name: mask
+    :adjective: plate
+    :is_worn: true
+  - :name: hauberk
+    :adjective: darkstone
+    :is_worn: true
+  - :name: shield
+    :adjective: leather
+    :is_worn: true
+  - :name: gloves
+    :adjective: brigandine
+    :is_worn: true
+
+gear_sets:
+  standard:
+    - leather helm
+    - plate mask
+    - darkstone hauberk
+    - leather shield
+    - brigandine gloves
+
+hunting_info:
+  - :zone: crauyarin_scuttler
+    :duration: 15
+    stop_on:
+      - Parry Ability
+      - Shield Usage
+      - Evasion
+    args:
+      - construct
+      - t2
+      - def
+    during:
+      - zovos-guardian crowd=3

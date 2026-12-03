@@ -128,8 +128,16 @@ module TrainingAudit
             list << finding('warn', "#{name}: no cooldown (list of skills); if its script exits early T2 starts it again at once, with no back-off")
           end
         elsif !timers.key?(skill.to_s)
-          brake = guarded ? "only #{@catalog.wrapper}'s back-off slows it" : 'nothing slows it'
-          list << finding('warn', "#{name}: #{skill} has no exp_timers entry, so T2 retries the block as soon as it ends below #{block['start']}; #{brake}")
+          restarts = @profile.commands(block).filter_map(&:restart)
+          if restarts.empty?
+            brake = guarded ? "only #{@catalog.wrapper}'s back-off slows it" : 'nothing slows it'
+            list << finding('warn', "#{name}: #{skill} has no exp_timers entry, so T2 retries the block as soon as it ends below #{block['start']}; #{brake}")
+          else
+            owners = blocks.select { |b| enabled?(b) }.map { |b| b['skill'] }
+            restarts.reject { |target| timers.key?(target) && owners.include?(target) }.each do |target|
+              list << finding('error', "#{name}: restart=#{target.tr(' ', '_')} names no enabled block with an exp_timers cooldown")
+            end
+          end
         end
       end
       list
@@ -142,10 +150,13 @@ module TrainingAudit
       threshold = @profile['stop_on_high_threshold']
       hunts = blocks.each_with_index.select { |b, _| enabled?(b) && @profile.commands(b).any? { |c| c.script == 'hunting-buddy' } }
       if threshold.is_a?(Integer)
+        timers = @profile['exp_timers']
         hunts.each do |block, index|
           next unless block['start'] > threshold
+          # A cooldown spaces such hunts out; the wrapper waits a minute after a run that ends at once.
+          next if (timers.is_a?(Hash) && timers.key?(block['skill'].to_s)) || @profile.commands(block).all?(&:wrapped)
 
-          list << finding('error', "#{name_of(block, index)}: start #{block['start']} is above stop_on_high_threshold #{threshold}; with every skill between the two, T2 starts a hunt that hunting-buddy ends at once, over and over")
+          list << finding('error', "#{name_of(block, index)}: start #{block['start']} is above stop_on_high_threshold #{threshold} with no cooldown; with every skill between the two, T2 starts a hunt that hunting-buddy ends at once, over and over")
         end
       else
         list << finding('info', 'stop_on_high_threshold is not set in these files; cannot check the hunt block\'s start against it without --base')
@@ -206,6 +217,106 @@ module TrainingAudit
         list << finding('warn', "#{GUARDIAN} is in cyclic_no_release: it stays up when T2, hunting-buddy or combat-trainer stop")
       end
       list
+    end
+  end
+
+  # Replays a training_list the way the installed t2.lic schedules it: run the
+  # first block, top to bottom, whose cooldown has passed, then rescan; sleep a
+  # minute when none is due. A `fair` block gives way, as zovos-train does, to a
+  # lower `fair` block that is due and has waited longer. It assumes every block's skill is always below
+  # `start`, the case in which blocks compete hardest. Block lengths come from
+  # `measured` (label => minutes, from the block log), else the block's own
+  # `minutes` estimate, else its max= limit; worst_case uses max= first.
+  class ScheduleSimulation
+    Row = Struct.new(:name, :minutes, :cooldown, :runs, :share, :longest_wait, :fallback, keyword_init: true)
+
+    attr_reader :hours
+
+    def initialize(profile, hours: 12, measured: {}, worst_case: false)
+      @profile = profile
+      @hours = hours
+      @measured = measured
+      @worst_case = worst_case
+    end
+
+    def rows
+      @rows ||= simulate
+    end
+
+    def idle_minutes
+      rows
+      @idle_minutes
+    end
+
+    # Blocks that never ran, or waited longer than `limit_hours` between runs.
+    # A fallback block (restart=) is meant to run only when nothing else is due.
+    def starved(limit_hours = @hours) = rows.reject(&:fallback).select { |row| row.runs.zero? || row.longest_wait > limit_hours * 60 }
+
+    def to_markdown
+      basis = @worst_case ? 'every town block running to its max= limit' : 'measured block lengths where the log has them, else each block\'s `minutes` estimate'
+      lines = ['# T2 schedule replay', '',
+               "#{@hours} hours replayed offline with #{basis}. It assumes every skill is always below its block's `start`; " \
+               'a block whose skill is still learning is skipped in game, which only makes room for the others.', '',
+               '| Block | Minutes | Cooldown (min) | Runs | Share of time | Longest wait (min) |', '| --- | --- | --- | --- | --- | --- |']
+      rows.each do |row|
+        lines << "| #{row.name} | #{row.minutes} | #{row.cooldown ? (row.cooldown / 60.0).round : 'none'} | #{row.runs} | #{(row.share * 100).round}% | #{row.longest_wait.round} |"
+      end
+      lines << '' << "Idle (nothing due): #{@idle_minutes} minutes."
+      missing = starved
+      lines << (missing.empty? ? 'Every block runs.' : "**Never runs:** #{missing.map(&:name).join(', ')}.")
+      "#{lines.join("\n")}\n"
+    end
+
+    private
+
+    def minutes_for(block, name)
+      command = @profile.commands(block).first
+      choices = [@measured[name], block['minutes'], command&.max_minutes]
+      choices = [command&.max_minutes, block['minutes']] if @worst_case
+      minutes = choices.find { |value| value.is_a?(Numeric) && value.positive? }
+      raise Error, "#{name}: no `minutes` estimate and no max= limit, so its length is unknown" unless minutes
+
+      minutes
+    end
+
+    def simulate
+      timers = @profile['exp_timers'].is_a?(Hash) ? @profile['exp_timers'] : {}
+      blocks = @profile.training_list.each_with_index.filter_map do |block, index|
+        next unless block['start'].is_a?(Integer) && block['start'].positive?
+
+        name = block['name'] || "block #{index + 1}"
+        skill = block['skill'].is_a?(String) ? block['skill'] : nil
+        { name: name, minutes: minutes_for(block, name), skill: skill, cooldown: skill && timers[skill],
+          restarts: @profile.commands(block).filter_map(&:restart), fair: @profile.commands(block).any?(&:fair), starts: [] }
+      end
+      horizon = @hours * 60.0
+      ended = {}
+      clock = 0.0
+      @idle_minutes = 0
+      while clock < horizon
+        is_due = ->(b) { b[:cooldown].nil? || ended[b[:skill]].nil? || clock - ended[b[:skill]] >= b[:cooldown] / 60.0 }
+        due = blocks.find(&is_due)
+        # T2 restarts a yielding block's cooldown and rescans.
+        while due && due[:fair] && due[:cooldown] && ended[due[:skill]] &&
+              blocks.drop(blocks.index(due) + 1).any? { |b| b[:fair] && is_due.call(b) && (ended[b[:skill]].nil? || ended[b[:skill]] < ended[due[:skill]]) }
+          ended[due[:skill]] = clock
+          due = blocks.find(&is_due)
+        end
+        if due.nil?
+          clock += 1
+          @idle_minutes += 1
+          next
+        end
+        due[:starts] << clock
+        clock += due[:minutes]
+        ended[due[:skill]] = clock if due[:cooldown]
+        due[:restarts].each { |skill| ended[skill] = clock }
+      end
+      blocks.map do |b|
+        marks = [0.0] + b[:starts] + [horizon]
+        Row.new(name: b[:name], minutes: b[:minutes], cooldown: b[:cooldown], runs: b[:starts].size, fallback: !b[:restarts].empty?,
+                share: [b[:starts].size * b[:minutes] / horizon, 1.0].min, longest_wait: marks.each_cons(2).map { |from, to| to - from }.max)
+      end
     end
   end
 end

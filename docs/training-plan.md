@@ -6,7 +6,10 @@ See the [training coverage audit](training-coverage-audit.md) for the
 in game; this page keeps the operating rules, the current priorities and
 the hunt notes.
 
-This is a plan for **attended**, operator-selected sessions. `Zovos-setup.yaml` holds only the shared cambrinth and healing spell sets; the hunt settings live in the `t2` suffix profile. See the [upstream capability matrix](upstream-reference.md#capability-matrix) and [Combat Empath rules](combat-empath.md).
+This is a plan for **attended**, operator-selected sessions. The shared
+setup holds spell and town trainer settings; the `t2` suffix owns the
+default rotation. See the [upstream capability matrix](upstream-reference.md#capability-matrix)
+and [Combat Empath rules](combat-empath.md).
 
 ## Establish a baseline before choosing activities
 
@@ -37,7 +40,7 @@ Treat options in this order: (1) stop if safety or state is uncertain; (2) selec
 
 Begin with manual selection. Revisit `t2` only after at least two individually proven activities need start thresholds and safe transitions; audit `training_list`, the startup and shutdown hooks, and child ownership first. `training-manager` already joins town and hunt routines but can broaden side effects. Do not add a competing scheduler unless a specific requirement remains unmet by upstream configuration.
 
-## Zovos: priorities (2026-12-02)
+## Zovos: priorities (2026-12-03)
 
 From the 17:12Z ranks of 2026-12-01, the [policy file](../profiles/policy/Zovos-training.yaml)
 and `ruby tools/training_audit.rb plan`. The reasoning and sources are in the
@@ -47,7 +50,7 @@ raise a skill; the order follows the goals.
 **Emphasize now**
 
 1. **Empathy** (841). The only requirement for circle 141; circlecheck's
-   table says 847. It is the first T2 block. Whether the perceive-health
+   table says 847. It is the first town block. Whether the perceive-health
    walk teaches at this rank has not been measured.
 2. **Parry Ability** (559). The lowest defense and one of the two skills
    counted for Weapon TDPs. `priority_defense: Parry Ability` is set. It
@@ -55,21 +58,22 @@ raise a skill; the order follows the goals.
 3. **Chain Armor** (604). The preferred armor. It learned more than the
    other armor skills (+0.40 in 3.67 h) and needs 6 ranks to pass Light
    Armor and count for Armor TDPs.
-4. **Staves** (495) and **Small Blunt** (530), the two primary weapons.
+4. **Twohanded Edged** (495), **Staves** (495) and **Twohanded Blunt** (494):
+   flamberge, quarterstaff and akabo, in that priority order.
 
 **Cheapest TDP gains** (the lowest counted skill in each pool): Light Armor,
-Warding, Stealth (no trainer), Engineering (work orders, manual).
+Warding, Stealth (now configured in combat), Engineering (work orders, manual).
 
-**Maintenance**: the other thirteen weapons, masteries, the remaining
+**Maintenance**: the other twelve weapons, masteries, the remaining
 magic, lore and survival skills that are scheduled.
 
 **On hold**: Skinning, Forging, Outfitting, Alchemy, Enchanting (not worth
 it now); Thievery, Sorcery (manual).
 
-### Two primary weapons
+### Signature weapons
 
-Staves stays the signature weapon by choice. The second is **Small Blunt**,
-not Twohanded Blunt:
+The signature set reflects the owner's weapon choices, not a claim about
+TDP efficiency:
 
 | Candidate | Rank | Counts for Weapon TDPs | Notes |
 | --- | --- | --- | --- |
@@ -84,15 +88,16 @@ All six learned at about the same rate on lachmates (+0.43 to +0.53 ranks
 in 3.67 h), so efficiency does not separate them. Lachmates list a 550
 ceiling, which Small Blunt will reach first.
 
-The broad rotation is kept. `priority_weapons: [Staves, Small Blunt]` is
-set; in the installed combat-trainer it only decides which of several
-weapons at the same learning state goes first. Giving the primaries more
-time would take a second hunt profile that trains only those two.
+The first lachmate leg loads `sig` after `t2` and trains only the three
+signature skills. The second keeps the 15-skill rotation, including Small
+Blunt, the only actual weapon skill currently in the Weapon TDP pool.
+`priority_weapons` breaks ties in learning state; it does not prescribe a
+strict attack order.
 
 ### Titles
 
-Every weapon rank the five titles ask for is already met, so no weapon
-choice can lose them. Stats and favors are not in `EXP ALL`.
+Every weapon rank the original five titles ask for is already met. Stats
+and favors are not in `EXP ALL`.
 
 | Title | Weapon category | Skill requirements (Elanthipedia, 2026-12-02) | Current | Remaining | Other prerequisites | Status |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -104,8 +109,10 @@ choice can lose them. Stats and favors are not in `EXP ALL`.
 
 Which skills the game counts as "edged" and "blunt" is taken from the skill
 names. `ruby tools/training_audit.rb titles` prints this table from a
-snapshot; `,zovos-titles find <name>` shows whether the game already offers
-a title.
+snapshot and also tracks Hodierna's Fist, Fury's Touch, Faebound and
+Dreadnaught. Dreadnaught requires 850 in a weapon and 730 in armor, well
+above the recorded 530 and 613. After scanning, `,zovos-titles find <name>`
+shows whether the game offered a title.
 
 ### Armor
 
@@ -116,7 +123,7 @@ hindrance, which lowers all defenses and Evasion most. The target is two
 types: chain where most hits land, light for the rest.
 
 Nothing is changed yet, because the type and coverage of each worn piece
-are not confirmed (`APPRAISE`) and no replacement pieces are known. The
+and of the candidate chain replacements are not confirmed (`APPRAISE`). The
 `standard` gear set stays as it is, so the current armor can always be put
 back. combat-trainer's `cycle_armors` can swap owned pieces during a hunt if
 a second set is wanted later.
@@ -130,41 +137,23 @@ least. What is needed is a creature that teaches. Ashu hhinvi (constructs,
 500–700) would cover Parry and Shield but, by an Elanthipedia note, not
 Evasion at 670. Changing zone needs approval and a watched trial.
 
-## Zovos: T2 rotation draft
+## Zovos: T2 rotation
 
-Since 2026-12-02 every block runs through `zovos-train` (recorded,
-time-limited, backed off when it teaches nothing), Parry and the two primary
-weapons get priority, and the hunt file sets Guardian Spirit's order itself.
-That version is installed but has not run in game; see the
-[audit](training-coverage-audit.md#8-recommended-configuration-changes) and
-the [live-validation checklist](live-validation.md). The rest of this
-section predates that change and describes the blocks themselves.
+[`Zovos-t2.yaml`](../profiles/Zovos-t2.yaml) starts with two lachmate legs
+of up to 20 minutes each. T2 uses `start: 35` to make the hunt due after
+the 60-minute cooldown; hunting-buddy still skips a leg if all its
+weapon skills are at 32 or higher. Each hunt uses the same worn gear,
+`health_threshold: 60`, and Guardian Spirit's defensive order. The
+route from Crossing uses Alfren's Ferry; keep fare on hand.
 
-[`Zovos-t2.yaml`](../profiles/Zovos-t2.yaml) is an opt-in, repository-only
-profile. T2 selects a weapon or town block by learning state. `hunting-buddy`
-passes the `t2` suffix to `combat-trainer`, which rotates 15 weapon skills.
-Town skills each have their own block and their own terminating script
-(`attunement health`, `attunement`, `athletics`, `outdoorsmanship`,
-`study-art`, `appraisal`, `magic-training`); `crossing-training` is not used
-because it never exits and T2 waits for each child to finish. The
-four worn armor pieces and shield are the `standard` set, not conditions
-that force a new hunt. Melee and Missile Mastery learn alongside their
-applicable weapon attacks, not as separate rotation entries. Since
-2026-12-01 the hunt also casts one training spell per magic skill
-(`combat_spell_training` and `offensive_spells`, mana from `DISCERN`,
-charged through the worn khor'vela staff). Out-of-combat spell training, crafting, and other tool- or
-route-dependent skills are not configured.
-
-The weapon block is enabled at `start: 32` with a 30-minute hunt of
-standard gigantic lachmates (`gigantic_lachmate`, construct mode,
-`stop_on` all 15 weapons, `health_threshold: 60`). It is the first block,
-gated by Small Blunt with a 25-minute `exp_timers` cooldown, so each hunt is
-followed by a town window. Nine town blocks follow at `start: 20`
-(Empathy 25) with cooldowns of 10–50 minutes. A first attempt on 2026-12-01
-put the town blocks ahead of the hunt; in the next 7-hour session T2 ran 74
-town blocks and no hunt. The route from Crossing
-uses Alfren's Ferry via `bescort`, which needs fare on hand
-(`bescort_fare_handling` is off, so it will not visit a bank).
+The Empathy walk has a 30-minute cooldown. Other town trainers (magic,
+Athletics, Locksmithing, First Aid, Scholarship, Appraisal, Attunement,
+Outdoorsmanship) have 60-minute cooldowns and yield to older due town
+blocks. The fallback hunt can use otherwise idle time, but the wrapper
+skips already-full hunts and paces blocked or unproductive ones. Stealth
+uses the upstream combat trainer, not a new movement script. See the
+[live-validation checklist](live-validation.md) for what still needs
+attended confirmation. A cooldown is a minimum gap, not a promised cadence.
 
 Before enabling either block:
 
@@ -203,12 +192,10 @@ Before enabling either block:
    For town skills, verify the room, paths, instrument, study supplies and
    related defaults rather than inheriting the stock Crossing route blindly.
 4. After an approved installation, `,validate t2` checks the resolved YAML
-   without starting a hunt. Prove each child separately before setting a
-   positive start threshold. T2 restarts its scan from the first block after
-   each child returns, and cannot distinguish a safety abort from successful
-   training; an untaught skill can trigger the same block repeatedly. Do
-   not enable the combat block until safe transitions and abort behavior are
-   verified. Keep both startup and shutdown hooks empty for the first trials.
+   without starting a hunt. Prove each block separately before running
+   `,t2 t2`. Use the wrapper's block log, not T2's "Completed" banner, to
+   distinguish observed learning from a skip, an interruption, or a child
+   that returned without teaching.
 
 ### Candidate hunt review (2026-12-01)
 
@@ -232,7 +219,9 @@ are another construct candidate, with a listed 500-700 range and installed
 zone `ashu_hhinvi`. They are not local to Crossing and can swarm up to four;
 they are not an automatic first-return hunt.
 
-No candidate is configured or enabled. Before any offense, independently
-verify the actual target has no life essence, equipment handling, current
-condition, and a known route and safe exit. Do not copy a zone's room list
-into the profile as proof that its route or occupants are safe.
+[`Zovos-def.yaml`](../profiles/Zovos-def.yaml) contains an experimental
+Crauyarin scuttler trial (listed 515–725 ranks). It is not in T2. At three
+scuttlers the room can become lethal before a Guardian poll or orderly
+exit. Do not attempt it as the first hunt. Before any offense, independently
+verify the target has no life essence, equipment handling, current
+condition, and a known route and safe exit.

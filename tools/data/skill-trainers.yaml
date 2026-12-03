@@ -181,6 +181,8 @@ skills:
   Stealth:
     skillset: Survival
     trainers:
+      - { script: combat-trainer, mode: direct, via: training_abilities.Stealth, status: unverified,
+          scheduled_by: [hunting-buddy, combat-trainer], note: "combat-trainer hide_action; measured learning still needs an attended hunt" }
       - { script: crossing-training, mode: direct, via: crossing_training, status: inferred,
           requires: ["hide/stalk rooms; hide_to_steal only if stealing"], note: "train_stealth (line 207)" }
   Locksmithing:

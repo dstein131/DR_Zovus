@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=none
+# Overlay for the signature-weapon hunt. Never loaded by itself: the first
+# hunt in Zovos-t2.yaml starts combat-trainer with "construct t2 sig", and
+# Lich loads the suffix files in that order with later files replacing whole
+# top-level keys. So this file must hold only what differs from Zovos-t2.yaml.
+#
+# Order of preference: glaes flamberge, Damaris quarterstaff, lifesculpted
+# akabo. The gear entries for all three stay in Zovos-t2.yaml.
+weapon_training:
+  Twohanded Edged: glaes flamberge
+  Staves: Damaris quarterstaff
+  Twohanded Blunt: lifesculpted akabo
+
+# The base dance weapon is Small Edged, which this hunt does not carry.
+dance_skill: Twohanded Edged

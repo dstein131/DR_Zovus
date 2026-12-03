@@ -1,6 +1,7 @@
 # Title requirements used by `tools/training_audit.rb titles`.
 #
-# Source: the Elanthipedia Title pages named below, read 2026-12-02. Each page
+# Source: the Elanthipedia Title pages named below, read 2026-12-02 (the last
+# four on 2026-12-03). Each page
 # lists its requirements with the TitleReq template; the entries here copy
 # them without rounding. The five titles were added by GM Cordulia on
 # 2023-12-05 (Post: Tuesday Tidings 198 - New Empath Titles).
@@ -14,7 +15,7 @@
 #   stat   - an attribute value (not in EXP ALL; unknown unless supplied)
 #   other  - anything the tool cannot check; always reported as unverified
 schema_version: 1
-source: "https://elanthipedia.play.net/Title:<name> (read 2026-12-02)"
+source: "https://elanthipedia.play.net/Title:<name> (read 2026-12-02 and 2026-12-03)"
 
 # Which skills a group covers. `verified: false` means the membership follows
 # the skill names and the wiki wording ("highest Edged Weapons"), not a game
@@ -75,3 +76,35 @@ titles:
       - { type: group, group: weapon, ranks: 400 }
       - { type: stat, stat: Reflex, value: 50 }
       - { type: stat, stat: Strength, value: 45 }
+  "Hodierna's Fist":
+    category: Empath
+    weapon_category: brawling
+    requirements:
+      - { type: skill, skill: Empathy, ranks: 400 }
+      - { type: skill, skill: First Aid, ranks: 300 }
+      - { type: skill, skill: Shield Usage, ranks: 100 }
+      - { type: skill, skill: Brawling, ranks: 60 }
+  "Fury's Touch":
+    category: Empath
+    weapon_category: brawling
+    requirements:
+      - { type: skill, skill: Targeted Magic, ranks: 400 }
+      - { type: skill, skill: Debilitation, ranks: 400 }
+      - { type: skill, skill: Brawling, ranks: 300 }
+      - { type: stat, stat: Strength, value: 40 }
+      - { type: other, text: "Knows the spells Aggressive Stance and Calculated Rage" }
+  Faebound:
+    category: Empath
+    weapon_category: none
+    requirements:
+      - { type: skill, skill: Utility, ranks: 500 }
+      - { type: skill, skill: Tactics, ranks: 450 }
+      - { type: stat, stat: Charisma, value: 50 }
+      - { type: other, text: "Knows the spell Guardian Spirit" }
+  # A Weapon-category title, open to any guild; the only one here not yet in reach.
+  Dreadnaught:
+    category: Weapon
+    weapon_category: any weapon
+    requirements:
+      - { type: group, group: weapon, ranks: 850 }
+      - { type: group, group: worn_armor, ranks: 730 }

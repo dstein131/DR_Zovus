@@ -22,20 +22,27 @@ module TrainingAudit
   end
 
   # One entry of a training_list block's `scripts`, with the wrapper removed.
-  BlockCommand = Struct.new(:raw, :wrapped, :suffix, :max_minutes, :words, keyword_init: true) do
+  # also: extra skills the block is judged by; fair: gives way to a lower
+  # block that has waited longer; restart: the skill whose T2 cooldown the
+  # wrapper restarts when the block ends.
+  BlockCommand = Struct.new(:raw, :wrapped, :suffix, :max_minutes, :also, :fair, :restart, :words, keyword_init: true) do
     def script = words.first
     def args = words.drop(1)
   end
 
   def self.block_command(raw)
     words = raw.to_s.split
-    return BlockCommand.new(raw: raw.to_s, wrapped: false, words: words) unless words.first == WRAPPER
+    return BlockCommand.new(raw: raw.to_s, wrapped: false, also: [], fair: false, words: words) unless words.first == WRAPPER
 
     inner = words.drop(1)
     suffix = inner.shift
-    limit = /\Amax=(\d+)\z/.match(inner.first.to_s)
-    inner.shift if limit
-    BlockCommand.new(raw: raw.to_s, wrapped: true, suffix: suffix, max_minutes: limit && limit[1].to_i, words: inner)
+    options = {}
+    while (option = /\A(?:(max|also|restart)=(.+)|(fair))\z/.match(inner.first.to_s))
+      options[option[1] || option[3]] = option[2] || true
+      inner.shift
+    end
+    BlockCommand.new(raw: raw.to_s, wrapped: true, suffix: suffix, max_minutes: options['max']&.then { |value| value.match?(/\A\d+\z/) ? value.to_i : nil },
+                     also: options['also'].to_s.split(',').map { |name| name.tr('_', ' ') }, fair: options['fair'] == true, restart: options['restart']&.tr('_', ' '), words: inner)
   end
 
   Skill = Struct.new(:name, :ranks, :percent, :mindstate, :label, keyword_init: true) do
@@ -273,8 +280,10 @@ module TrainingAudit
         skills = Array(block['skill']).map(&:to_s)
         scripts = @profile.commands(block).filter_map(&:script)
         start = block['start']
-        if !start.is_a?(Integer) || !start.between?(0, MINDSTATE_MAX)
-          list << finding('error', "#{name}: start must be an integer 0..#{MINDSTATE_MAX}, got #{start.inspect}")
+        # T2 runs a block while its skill is below `start`; learning states end at
+        # 34, so 35 means "whenever the cooldown has passed".
+        if !start.is_a?(Integer) || !start.between?(0, MINDSTATE_MAX + 1)
+          list << finding('error', "#{name}: start must be an integer 0..#{MINDSTATE_MAX + 1}, got #{start.inspect}")
         elsif start.zero?
           list << finding('info', "#{name}: start 0 disables the block (no mindstate is below 0)")
         end

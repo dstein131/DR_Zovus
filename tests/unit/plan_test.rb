@@ -259,8 +259,8 @@ class PlanTest < Minitest::Test
     assert_equal 'Chain Armor', repo_policy.armor['primary']
     assert_equal 'Parry Ability', repo_policy.defenses['priority']
     assert_equal ['Evasion', 'Shield Usage', 'Parry Ability', 'Tactics'], repo_policy.monitored_defenses
-    assert_equal 'Staves', repo_policy.primary_weapons.first, 'Staves stays the signature weapon'
-    assert_equal 2, repo_policy.primary_weapons.size
+    assert_equal ['Twohanded Edged', 'Staves', 'Twohanded Blunt'], repo_policy.primary_weapons, 'flamberge, quarterstaff, akabo, in that order'
+    assert_equal 'Twohanded Edged', repo_policy.weapons['signature']
     known = trainers.names
     named = repo_policy.primary_weapons + repo_policy.monitored_defenses + repo_policy.armor['skills'] + repo_policy.manual.keys +
             repo_policy.deferred.keys + repo_policy.circle_requirements.map { |r| r['skill'] }

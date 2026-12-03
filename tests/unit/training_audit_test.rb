@@ -133,7 +133,7 @@ class TrainingAuditTest < Minitest::Test
 
   def test_config_audit_flags_disabled_blocks_bad_start_and_double_ownership
     assert_includes findings, ['info', 'Town: start 0 disables the block (no mindstate is below 0)']
-    assert_includes findings, ['error', 'Broken: start must be an integer 0..34, got 40']
+    assert_includes findings, ['error', 'Broken: start must be an integer 0..35, got 40']
     assert_includes findings, ['error', 'Broken: starts both hunting-buddy and combat-trainer (double ownership of combat)']
     assert_includes findings, ['warn', 'hunting-buddy is started by several blocks: Weapons, Broken']
     assert_includes findings, ['info', 'Empathy appears in several blocks: Town, Broken (first eligible block wins each scan)']
@@ -272,7 +272,7 @@ class TrainingAuditTest < Minitest::Test
   end
 
   def test_repository_profiles_have_no_structural_errors
-    %w[Zovos-t2.yaml proposed/Zovos-t2.yaml].each do |name|
+    %w[Zovos-t2.yaml].each do |name|
       files = [File.join(REPO, 'profiles', 'Zovos-setup.yaml'), File.join(REPO, 'profiles', name)]
       repo_profile = TrainingAudit::Profile.load(files)
       errors = TrainingAudit::ConfigAudit.new(repo_profile, trainers).findings.select { |f| f.severity == 'error' }

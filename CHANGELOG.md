@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- Give flamberge, quarterstaff and akabo a signature-only lachmate leg
+  before the 15-skill maintenance leg. Keep the existing worn armor and
+  default zone; add an experimental, manual-only scuttler overlay.
+- Use a cooldown-driven main hunt, an Empathy window, fair town blocks,
+  and a paced fallback. Add combined town magic, daily-box Locksmithing,
+  textbook First Aid and upstream Stealth training. No live boxes or
+  burglary.
+- Record peak learning, rank drain, sampled travel/combat and time in
+  hand. Add offline schedule replay and four title targets.
+- Add `zovos-stop` for orderly shutdown and an attended, bounded
+  `zovos-stay` trial without room navigation.
+- Replace PowerShell deployment with `tools/deploy.rb` for ten project
+  files, SHA-256 verification, private backups, and guarded rollback.
+
+### Earlier iterations
+
 - Set Guardian Spirit to defensive after each combat-trainer cast in the
   shared and T2 profiles, replacing the aggressive order.
 - Start Zovos's zills training at `concerto` instead of cached `folk`. Document

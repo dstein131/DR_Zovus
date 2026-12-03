@@ -40,6 +40,14 @@ class ScheduleTest < Minitest::Test
     assert_nil TrainingAudit.block_command('zovos-train t2').script
   end
 
+  def test_block_command_reads_the_wrapper_options_in_any_order
+    magic = TrainingAudit.block_command('zovos-train t2 fair also=Augmentation,Small_Edged max=20 magic-training 15')
+    assert_equal [20, ['Augmentation', 'Small Edged'], true, nil, 'magic-training', ['15']], magic.to_h.values_at(:max_minutes, :also, :fair, :restart).push(magic.script, magic.args)
+    fallback = TrainingAudit.block_command('zovos-train t2 restart=Twohanded_Edged hunting-buddy t2')
+    assert_equal ['Twohanded Edged', false, [], nil, 'hunting-buddy'], fallback.to_h.values_at(:restart, :fair, :also, :max_minutes).push(fallback.script)
+    assert_equal 'fair', TrainingAudit.block_command('attunement fair').args.first, 'only the wrapper has options'
+  end
+
   def test_coverage_sees_through_the_wrapper
     wrapped = profile({ 'training_list' => [block('E', 'Empathy', 25, 'zovos-train t2 max=20 attunement health rooms=10')] })
     assert wrapped.configures?('Empathy', 'block:attunement health')
@@ -130,8 +138,10 @@ class ScheduleTest < Minitest::Test
   # --- hunt safety -----------------------------------------------------------
 
   def test_hunt_start_above_the_stop_threshold_is_a_relaunch_loop
-    high = hunt('training_list' => [block('Weapons', WEAPONS.dup, 33, 'zovos-train t2 hunting-buddy t2')])
-    assert(findings(high).any? { |severity, message| severity == 'error' && message.start_with?('Weapons: start 33 is above stop_on_high_threshold 32') })
+    loop_error = ->(settings) { findings(settings).any? { |severity, message| severity == 'error' && message.start_with?('Weapons: start 35 is above stop_on_high_threshold 32 with no cooldown') } }
+    assert loop_error.call(hunt('training_list' => [block('Weapons', 'Staves', 35, 'hunting-buddy t2')]))
+    refute loop_error.call(hunt('training_list' => [block('Weapons', 'Staves', 35, 'hunting-buddy t2')], 'exp_timers' => { 'Staves' => 1800 })), 'a cooldown spaces the hunts out'
+    refute loop_error.call(hunt('training_list' => [block('Weapons', 'Staves', 35, 'zovos-train t2 hunting-buddy t2')])), 'the wrapper makes a run last at least a minute'
     unknown = hunt.reject { |key, _| key == 'stop_on_high_threshold' }
     assert_includes messages(unknown), 'stop_on_high_threshold is not set in these files; cannot check the hunt block\'s start against it without --base'
   end
@@ -184,4 +194,61 @@ class ScheduleTest < Minitest::Test
     assert_includes found, 'Guardian Spirit: recast_every recasts it on a timer even while it is active'
     assert(found.any? { |m| m.start_with?('Guardian Spirit is in cyclic_no_release') })
   end
-end
+
+    # --- the fallback block and the replay --------------------------------------
+
+    def test_a_fallback_block_needs_no_cooldown_but_its_restart_must_name_a_real_one
+      fallback = hunt('training_list' => [block('Weapons', 'Staves', 35, 'zovos-train t2 hunting-buddy t2'),
+                                          block('Again', 'Small Edged', 35, 'zovos-train t2 restart=Staves hunting-buddy t2')],
+                      'exp_timers' => { 'Staves' => 1800 })
+      refute(messages(fallback).any? { |m| m.include?('exp_timers entry') || m.include?('restart=') })
+      fallback['training_list'][1] = block('Again', 'Small Edged', 35, 'zovos-train t2 restart=Twohanded_Edged hunting-buddy t2')
+      assert_includes findings(fallback), ['error', 'Again: restart=Twohanded_Edged names no enabled block with an exp_timers cooldown']
+    end
+
+    def rotation(option, extra = [], cooldown: 3600)
+      town = { 'A' => %w[Athletics athletics], 'B' => ['Scholarship', 'study-art scholarship'], 'C' => %w[Appraisal appraisal] }.map do |name, (skill, script)|
+        block(name, skill, 20, "zovos-train t2 max=30 #{option}#{script}").merge('minutes' => 20)
+      end
+      list = [block('Hunt', 'Staves', 35, 'zovos-train t2 hunting-buddy t2').merge('minutes' => 40)] + town +
+             [block('Off', 'Locksmithing', 0, 'zovos-train t2 max=15 locksmithing')] + extra
+      profile({ 'training_list' => list, 'exp_timers' => { 'Staves' => 1500, 'Athletics' => cooldown, 'Scholarship' => cooldown, 'Appraisal' => cooldown } })
+    end
+
+    def replay(profile, **options) = TrainingAudit::ScheduleSimulation.new(profile, hours: 12, **options)
+
+    # T2 takes the first block that is due, so with equal cooldowns the blocks
+    # at the top come due again before the last one has had a turn.
+    def test_replay_finds_the_block_t2_never_reaches_and_fair_blocks_take_turns
+      plain = replay(rotation(''))
+      assert_equal ['C'], plain.starved.map(&:name)
+      assert_equal %w[Hunt A B C], plain.rows.map(&:name), 'a disabled block is not replayed'
+      assert_includes plain.to_markdown, '**Never runs:** C.'
+      fair = replay(rotation('fair '))
+      assert_empty fair.starved
+      runs = fair.rows.drop(1).map(&:runs)
+      assert_operator runs.max - runs.min, :<=, 1, 'the three town blocks run equally often'
+      assert_includes fair.to_markdown, 'Every block runs.'
+    end
+
+    def test_replay_idles_without_a_fallback_and_hunts_again_with_one
+      idle = replay(rotation('fair ', cooldown: 36_000))
+      assert_operator idle.idle_minutes, :>, 60
+      again = block('Again', 'Small Edged', 35, 'zovos-train t2 restart=Staves hunting-buddy t2').merge('minutes' => 40)
+      filled = replay(rotation('fair ', [again], cooldown: 36_000))
+      assert_equal 0, filled.idle_minutes
+      assert_operator filled.rows.last.runs, :>, 3
+      assert_empty filled.starved, 'a fallback that is not needed is not starved'
+      assert filled.rows[1, 3].all? { |row| row.runs.positive? }, 'the fallback does not prevent town blocks from running'
+    end
+
+    def test_replay_uses_measured_lengths_then_estimates_then_time_limits
+      profile = rotation('fair ')
+      assert_equal [40, 20, 20, 20], replay(profile).rows.map(&:minutes)
+      assert_equal [40, 5.5, 20, 20], replay(profile, measured: { 'A' => 5.5, 'Unlisted' => 9 }).rows.map(&:minutes)
+      assert_equal [40, 30, 30, 30], replay(profile, worst_case: true).rows.map(&:minutes), 'a hunt has no time limit, so its estimate stands'
+      unknown = profile({ 'training_list' => [block('Hunt', 'Staves', 35, 'zovos-train t2 hunting-buddy t2')] })
+      error = assert_raises(TrainingAudit::Error) { replay(unknown).rows }
+      assert_match(/Hunt: no `minutes` estimate and no max= limit/, error.message)
+    end
+  end

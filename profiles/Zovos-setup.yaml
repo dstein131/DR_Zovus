@@ -32,6 +32,18 @@ training_spells:
   Utility:
     name: Blood Staunching
     use_auto_mana: true
+
+# first-aid.lic and locksmithing.lic read only this file. Names are from
+# INVENTORY LIST on 2026-12-03.
+# First Aid: study the charts in the black leather textbook, not a compendium.
+textbook: true
+# Locksmithing: the two "intricate locksmith's training box" daily trainers.
+# pick_live_boxes: false keeps locksmithing.lic from running pick and
+# sell-loot on the real boxes in the backpack (the base value is true).
+training_box_list:
+  - training box
+pick_live_boxes: false
+
 # Spell amounts come from the game's own DISCERN (use_auto_mana).
 waggle_sets:
   # healme.lic: self-healing, worst wound first.

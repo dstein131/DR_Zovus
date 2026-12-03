@@ -145,8 +145,45 @@ class GuardianTest < Minitest::Test
     assert_includes output, 'Watched for 240 min'
   end
 
-  def test_needs_no_arguments_and_a_dragonrealms_stream
-    assert_includes run_script('now'), 'Usage: ;zovos-guardian (no arguments)'
+  # Three or more scuttlers in one room can kill outright (profiles/Zovos-def.yaml).
+  def test_crowd_limit_ends_the_hunt_once_per_crowd_and_does_not_count_the_warrior
+    stops = 0
+    $HUNTING_BUDDY = Object.new
+    $HUNTING_BUDDY.define_singleton_method(:stop_hunting) { stops += 1 }
+    summon
+    at(2) { DRRoom.npcs = %w[scuttler scuttler warrior] }
+    at(4) { DRRoom.npcs = %w[scuttler scuttler scuttler warrior] }
+    at(8) { DRRoom.npcs = %w[scuttler warrior] }
+    at(10) { DRRoom.npcs = %w[scuttler scuttler scuttler scuttler] }
+    at(12) { Script.running = ['combat-trainer'] }
+    at(14) { DRRoom.npcs = [] }
+    at(16) { DRRoom.npcs = %w[scuttler scuttler scuttler] }
+    at(20) { Script.running = [] }
+    output = run_script('crowd=3')
+    assert_equal 2, stops, 'two creatures and a warrior are under the limit; each crowd asks once'
+    assert_includes output, '3 creatures in the room (limit 3). Asked hunting-buddy to end the hunt and walk back.'
+    assert_includes output, '3 creatures in the room (limit 3) and hunting-buddy is not running: leave by hand.'
+    assert_includes output, 'hunt ended for a crowd 3 times.'
+  ensure
+    $HUNTING_BUDDY = nil
+  end
+
+  def test_without_a_crowd_limit_a_full_room_changes_nothing
+    stops = 0
+    $HUNTING_BUDDY = Object.new
+    $HUNTING_BUDDY.define_singleton_method(:stop_hunting) { stops += 1 }
+    summon
+    DRRoom.npcs = %w[lachmate lachmate lachmate lachmate warrior]
+    at(4) { Script.running = [] }
+    refute_includes run_script, 'creatures in the room'
+    assert_equal 0, stops
+  ensure
+    $HUNTING_BUDDY = nil
+  end
+
+  def test_accepts_only_a_crowd_limit_and_needs_a_dragonrealms_stream
+    assert_includes run_script('now'), 'Usage: ;zovos-guardian [crowd=<number>]'
+    assert_includes run_script('crowd=0'), 'Usage: ;zovos-guardian [crowd=<number>]'
     XMLData.game = 'GS4'
     assert_includes run_script, 'No active DragonRealms character stream.'
     assert_equal 0, @polls

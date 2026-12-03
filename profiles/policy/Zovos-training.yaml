@@ -8,7 +8,7 @@
 schema_version: 1
 character: Zovos
 guild: Empath
-reviewed_utc: "2026-12-02"
+reviewed_utc: "2026-12-03"
 
 # Goals in priority order; the plan report lists them and tags each
 # recommendation with the goal it serves.
@@ -16,7 +16,7 @@ goals:
   - Reliable Empath circle progression
   - Strong combat defenses, Parry Ability first
   - Chain Armor first, with one useful secondary armor
-  - Two primary weapons, keeping the broad rotation
+  - Three signature weapons first, keeping the broad rotation
   - Keep the edged and blunt Empath titles reachable
   - TDPs from meaningful rank gains
   - Efficient magic, survival and lore training
@@ -48,7 +48,11 @@ armor:
   skills: [Light Armor, Chain Armor, Brigandine, Plate Armor]
   revert_gear_set: standard
   # The five worn pieces in gear_sets.standard. armor_skill and covers stay
-  # null until APPRAISE reports them; an item's name is not evidence.
+  # null until APPRAISE reports them; an item's name is not evidence. By name
+  # (INVENTORY LIST, 2026-12-03) the four pieces are four different armor
+  # types: leather helm, light plate mask, chain hauberk, brigandine gloves.
+  # Unworn in the portal: a darkstone chain helm and darkstone chain gloves,
+  # which with the hauberk would make an all-chain set.
   worn:
     - { item: leather helm, armor_skill: null, covers: null }
     - { item: plate mask, armor_skill: null, covers: null }
@@ -57,13 +61,12 @@ armor:
   shield: leather shield
 
 weapons:
-  signature: Staves
-  # Second primary chosen 2026-12-02 from the 17:12Z snapshot: Small Blunt is
-  # the highest weapon, the only weapon counted for Weapon TDPs, one-handed
-  # (parry and shield both stay in use), and already past the blunt ranks
-  # Hodierna's Hoof needs. See docs/training-plan.md.
-  primary: [Staves, Small Blunt]
-  considered: [Staves, Twohanded Blunt, Small Edged, Large Edged, Twohanded Edged, Small Blunt]
+  # The owner's choice on 2026-12-03, in this order: glaes flamberge, Damaris
+  # quarterstaff, lifesculpted akabo. Small Blunt, the highest weapon and the
+  # one counted for Weapon TDPs, stays in the broad rotation.
+  signature: Twohanded Edged
+  primary: [Twohanded Edged, Staves, Twohanded Blunt]
+  considered: [Twohanded Edged, Staves, Twohanded Blunt, Small Blunt, Small Edged, Large Edged]
 
 titles:
   - Lifeblade
@@ -71,6 +74,10 @@ titles:
   - Exsanguinator
   - "Hodierna's Hoof"
   - Warrior Empath
+  - "Hodierna's Fist"
+  - "Fury's Touch"
+  - Faebound
+  - Dreadnaught
 
 # Attributes from INFO, needed by three titles. Empty until recorded.
 stats: {}

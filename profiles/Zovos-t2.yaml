@@ -1,121 +1,120 @@
 # yaml-language-server: $schema=none
-# Attended T2 profile for Zovos (load with ",t2 t2"). Town blocks train
-# Empathy, Attunement, Athletics, Outdoorsmanship, Scholarship, Appraisal and
-# out-of-combat magic around Crossing; the weapon block hunts standard
-# gigantic lachmates (constructs) near Leth Deriel and casts one training
-# spell per magic skill there.
+# Attended T2 profile for Zovos. Start with ",t2 t2"; stop with
+# ",zovos-stop" (ends the hunt, walks back, then stops T2).
+# Needs zovos-train.lic, zovos-guardian.lic and zovos-stop.lic installed
+# (ruby tools/deploy.rb apply) and Zovos-sig.yaml beside this file.
 #
-# Installed 2026-12-02 together with scripts/custom/zovos-train.lic and
-# zovos-guardian.lic. This file needs both: without zovos-train T2 reports a
-# missing script and retries the weapon block without pause. Nothing added
-# that day has run in game yet; work through docs/live-validation.md first.
+# How T2 reads this: it runs the first block, top to bottom, whose skill is
+# below `start` and whose exp_timers cooldown has passed, then rescans.
+# `start: 35` is above every learning state (0-34), so that block is due
+# whenever its cooldown has passed. A cooldown needs a single skill name.
 #
-# Changed on 2026-12-02:
-#   1. Every block runs through zovos-train, which records what the block
-#      taught, skips a block for 30 minutes after three runs with no
-#      progress, refuses to start while bleeding, stunned, dead or under
-#      health_threshold, and asks T2 to shut down in that case.
-#   2. Town blocks carry a max= time limit. athletics above 450 ranks repeats
-#      its climb until Athletics gains, so without a limit a climb that has
-#      stopped teaching would hold T2 forever. The hunt has no max=: stopping
-#      it from outside would leave the character in the hunting room.
-#   3. priority_defense keeps Parry Ability, the lowest defense, at 100% when
-#      a melee weapon is held. priority_weapons breaks ties toward Staves and
-#      Small Blunt; it is a tie-breaker in the installed combat-trainer, not
-#      a weight.
-#   4. The hunt uses the same defensive Guardian Spirit order as the shared
-#      profile. zovos-guardian watches the warrior during the hunt.
-#   5. stop_on_high_threshold is written out (the base value) so the hunt
-#      block's start can be checked against it offline.
-#   6. A Locksmithing block is drafted with start: 0 (off) until a training
-#      box is confirmed.
-#   7. The hunt is the first block, gated by Small Blunt with a 25-minute
-#      cooldown, and the art gallery blocks have 50-minute cooldowns.
-# Unchanged: weapons, gear, hunting zone, spells, health_threshold: 60.
+# The schedule:
+#   1. Weapon rotation: one hunting-buddy run of two hunts (hunting_info).
+#      Its cooldown (Twohanded Edged, 60 minutes) is the town window.
+#   2. Empathy, at most every 30 minutes: the only unmet circle requirement.
+#   3. The other town blocks take turns. `fair` makes a block give way to a
+#      block further down that is due and has waited longer, so none is
+#      starved however long the blocks take; their cooldown is only the
+#      shortest gap between two runs of the same block.
+#   4. Last block: when nothing above is due, hunt again instead of idling.
+#      restart= restarts the first block's cooldown so a town window follows.
+# `minutes` is this file's estimate of a block's length; T2 ignores it.
+# "ruby tools/training_audit.rb schedule" replays the list with it, or with
+# measured times from the block log, and names any block that never runs.
 #
-# T2 runs the first block, top to bottom, that has a skill below `start` and
-# whose exp_timers cooldown has passed, then rescans. The hunt is first and
-# is gated by one skill, because T2 gives a cooldown only to a block with a
-# single skill: after each 30-minute hunt it cannot restart for 25 minutes,
-# and the town blocks fill that window. With the town blocks first, a 7-hour
-# session on 2026-12-02 ran 74 town blocks and no hunt. crossing-training
-# never exits, so T2 must not start it.
+# Every block runs through zovos-train: it records what the block taught,
+# skips a block for 30 minutes after three runs that taught nothing, will not
+# start a block while hurt, and stops a town script at max= minutes. A hunt
+# is never stopped from outside. crossing-training never exits; T2 must not
+# start it.
 training_list:
   - name: Weapon rotation
-    skill: Small Blunt
-    start: 32
+    skill: Twohanded Edged
+    start: 35
+    minutes: 48
     scripts:
       - zovos-train t2 hunting-buddy t2
   - name: Empathy (perceive health walk)
     skill: Empathy
     start: 25
+    minutes: 8
     scripts:
       - zovos-train t2 max=20 attunement health rooms=10
-  - name: Attunement (power walk)
-    skill: Attunement
+  # One block for the three out-of-combat magic skills: magic-training casts
+  # for whichever is lowest. also= makes all three count as progress.
+  - name: Magic (out of combat)
+    skill: Warding
     start: 20
+    minutes: 16
     scripts:
-      - zovos-train t2 max=15 attunement rooms=16
+      - zovos-train t2 max=20 fair also=Augmentation,Utility magic-training 15 Augmentation,Warding,Utility
   - name: Athletics (climbing practice)
     skill: Athletics
     start: 20
+    minutes: 12
     scripts:
-      - zovos-train t2 max=20 athletics skip_magic
-  - name: Outdoorsmanship (collecting)
-    skill: Outdoorsmanship
+      - zovos-train t2 max=20 fair athletics skip_magic
+  # Two "intricate locksmith's training box" trainers, 105 picks a day each
+  # (Elanthipedia item page). Zovos-setup.yaml names them and keeps the
+  # script away from the real boxes in the backpack.
+  - name: Locksmithing (training box)
+    skill: Locksmithing
     start: 20
+    minutes: 8
     scripts:
-      - zovos-train t2 max=15 outdoorsmanship 10 skip_magic room=851
+      - zovos-train t2 max=15 fair locksmithing
+  # Studies the anatomy charts in the textbook (Zovos-setup.yaml: textbook).
+  - name: First Aid (textbook charts)
+    skill: First Aid
+    start: 20
+    minutes: 6
+    scripts:
+      - zovos-train t2 max=12 fair first-aid
   - name: Scholarship (art gallery)
     skill: Scholarship
     start: 20
+    minutes: 15
     scripts:
-      - zovos-train t2 max=30 study-art scholarship
+      - zovos-train t2 max=30 fair study-art scholarship
   - name: Appraisal (art gallery)
     skill: Appraisal
     start: 20
+    minutes: 15
     scripts:
-      - zovos-train t2 max=30 appraisal
-  - name: Augmentation (out of combat)
-    skill: Augmentation
+      - zovos-train t2 max=30 fair appraisal
+  - name: Attunement (power walk)
+    skill: Attunement
     start: 20
+    minutes: 5
     scripts:
-      - zovos-train t2 max=15 magic-training 10 Augmentation
-  - name: Warding (out of combat)
-    skill: Warding
+      - zovos-train t2 max=15 fair attunement rooms=16
+  - name: Outdoorsmanship (collecting)
+    skill: Outdoorsmanship
     start: 20
+    minutes: 5
     scripts:
-      - zovos-train t2 max=15 magic-training 10 Warding
-  - name: Utility (out of combat)
-    skill: Utility
-    start: 20
+      - zovos-train t2 max=15 fair outdoorsmanship 10 skip_magic room=851
+  - name: Weapon rotation (nothing else due)
+    skill: Staves
+    start: 35
+    minutes: 48
     scripts:
-      - zovos-train t2 max=15 magic-training 10 Utility
-  # Off (start: 0). To turn it on, name an owned daily trainer in
-  # training_box_list, set pick_live_boxes: false so no live box is picked,
-  # confirm lockpicks are on a ring, then set start: 20.
-  - name: Locksmithing (training box)
-    skill: Locksmithing
-    start: 0
-    scripts:
-      - zovos-train t2 max=20 locksmithing
+      - zovos-train t2 restart=Twohanded_Edged hunting-buddy t2
 
-# T2 cooldowns in seconds, counted from when a block ends. Small Blunt is the
-# hunt's cooldown: the town window. The two art gallery blocks take about 15
-# minutes each, so their long cooldowns make them take turns. Replaces the
-# base list.
+# T2 cooldowns in seconds, counted from when a block ends. Replaces the base
+# list. Staves has none on purpose: the last block is the fallback.
 exp_timers:
-  Small Blunt: 1500
-  Empathy: 600
-  Attunement: 600
-  Athletics: 900
-  Outdoorsmanship: 900
-  Scholarship: 3000
-  Appraisal: 3000
-  Augmentation: 900
-  Warding: 900
-  Utility: 900
-  Locksmithing: 600
+  Twohanded Edged: 3600
+  Empathy: 1800
+  Warding: 3600
+  Athletics: 3600
+  Locksmithing: 3600
+  First Aid: 3600
+  Scholarship: 3600
+  Appraisal: 3600
+  Attunement: 3600
+  Outdoorsmanship: 3600
 
 t2_avoids: []
 t2_before_startup: []
@@ -126,8 +125,8 @@ t2_after_shutdown: []
 t2_skip_awaken: true
 t2_burgle_every_block: false
 
-# hunting-buddy ends a hunt when every stop_on skill reaches this. The weapon
-# block's start must not be higher, or T2 would start hunts that end at once.
+# hunting-buddy ends a hunt, or skips it, once every stop_on skill reaches
+# this (the base value, written out so the offline checks can read it).
 stop_on_high_threshold: 32
 
 # Parry Ability first whenever the held weapon can parry; combat-trainer
@@ -135,10 +134,14 @@ stop_on_high_threshold: 32
 # Offhand Weapon keep the base stances (Evasion and Shield Usage first).
 priority_defense: Parry Ability
 
-# Tie-breaker only: among weapons at the same learning state these go first.
+# The signature weapons: glaes flamberge, Damaris quarterstaff, lifesculpted
+# akabo. In the installed combat-trainer this is only a tie-breaker among
+# weapons at the same learning state; the real priority is the first hunt in
+# hunting_info, which trains nothing else.
 priority_weapons:
+  - Twohanded Edged
   - Staves
-  - Small Blunt
+  - Twohanded Blunt
 
 # The hunt profile replaces the shared buff_spells map. Keep Guardian Spirit's
 # defensive order in both so combat-trainer uses it with or without T2.
@@ -180,15 +183,35 @@ offensive_spells:
 # sends PERCEIVE HEALTH for Empathy (and Attunement); the game only awards
 # experience when it senses a living being, so it may teach nothing among
 # constructs. 120 s is the game's maximum per-room timer for it. Tactics
-# sends a random bob, weave or circle, which do no damage.
+# sends a random bob, weave or circle, which do no damage. Stealth hides and
+# stalks once a minute while Stealth is below 32; it attacks nothing.
 training_abilities:
   Hunt: 80
   Perc Health: 120
   Tactics: 30
+  Stealth: 60
 
+# One hunting-buddy run, two hunts in the same room. hunting-buddy adds this
+# file's suffix to `args` unless it is already there, so the first hunt starts
+# combat-trainer with "construct t2 sig": Zovos-sig.yaml is loaded after this
+# file and narrows weapon_training to the three signature weapons. The second
+# hunt rotates all fifteen. Each ends at its :duration or when every stop_on
+# skill reaches stop_on_high_threshold; one that starts there is skipped.
 hunting_info:
   - :zone: gigantic_lachmate
-    :duration: 30
+    :duration: 20
+    stop_on:
+      - Twohanded Edged
+      - Staves
+      - Twohanded Blunt
+    args:
+      - construct
+      - t2
+      - sig
+    during:
+      - zovos-guardian
+  - :zone: gigantic_lachmate
+    :duration: 20
     stop_on:
       - Small Edged
       - Small Blunt

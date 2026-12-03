@@ -17,11 +17,24 @@ class CliTest < Minitest::Test
     [output, error, status.success?]
   end
 
+  def test_schedule_replays_the_repository_profile_and_can_use_measured_lengths
+    profiles = %w[Zovos-setup.yaml Zovos-t2.yaml].flat_map { |name| ['--profile', File.join(REPO, 'profiles', name)] }
+    output, _, ok = tool('schedule', *profiles, '--hours', '24')
+    assert ok
+    assert_includes output, '24 hours replayed offline'
+    assert_includes output, 'Every block runs.'
+    measured, = tool('schedule', *profiles, '--log', fixture('block_log_synthetic.jsonl'))
+    refute_equal output, measured
+    _, error, ok = tool('schedule')
+    refute ok
+    assert_includes error, 'schedule requires at least one --profile'
+  end
+
   def test_blocks_summarizes_a_log
     output, _, ok = tool('blocks', '--log', fixture('block_log_synthetic.jsonl'))
     assert ok
     assert_includes output, '# Training block log'
-    assert_includes output, '- Empathy walk: 3 runs in a row with no measurable progress'
+    assert_includes output, '- Empathy walk: 3 runs in a row taught nothing'
     _, error, ok = tool('blocks')
     refute ok
     assert_includes error, 'blocks requires --log PATH'

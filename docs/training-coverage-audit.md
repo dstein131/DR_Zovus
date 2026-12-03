@@ -1,5 +1,11 @@
 # Training coverage and TDP audit (2026-12-02)
 
+This is the historical audit of the earlier rotation. For the current
+profile, trainer coverage and preflight, see the [training plan](training-plan.md)
+and [live checklist](live-validation.md). In particular, the prior weapon
+priorities, scheduler and deployment commands do not describe the current
+installation.
+
 Scope: the whole repository, the installed DR-Scripts and Lich copies Zovos
 runs (files dated 2026-11-30, read only), Elanthipedia pages read on
 2026-12-02, and the two `EXP ALL` captures of 2026-12-01 (13:32Z and 17:12Z).
@@ -330,10 +336,12 @@ What follows for the goals:
 
 ## 8. Recommended configuration changes
 
+Historical recommendations for the December 2 profile:
+
 Each uses a key or script behavior read in the installed copies. Rows 1–4
 and 6–8, and the hunt-file half of row 5, are in `profiles/Zovos-t2.yaml`
-and were **installed on 2026-12-02**. The shared-file half of row 5 is
-still staged in `profiles/proposed/Zovos-setup.yaml`.
+and were **installed on 2026-12-02**. At the time, the shared-file half of
+row 5 was staged separately. Both profiles now use the defensive order.
 
 | # | Change | Why | First attended run |
 | --- | --- | --- | --- |
@@ -358,18 +366,7 @@ Not changed, on purpose:
   worth doing only once the log shows how the rotation shares time.
 - **First Aid, Stealth, Performance, crafting.** Items or approval missing.
 
-To finish row 5: `Zovos-setup.yaml` is managed by `tools\deploy.ps1`, so it
-is not copied by hand (the tool would then report drift and refuse to
-write). Copy `profiles\proposed\Zovos-setup.yaml` over
-`profiles\Zovos-setup.yaml`, set `deploymentMode` to `allow-apply` in the
-local configuration, close Lich and Genie, and run `.\tools\deploy.ps1
--Apply`. Until then the `t2` hunt is unaffected, because the hunt file's own
-`buff_spells` replaces the shared one; only a future second hunt profile
-would inherit the old aggressive order.
-
-Then work through the [live-validation checklist](live-validation.md).
-
-## 9. Prioritized roadmap
+## 9. Next verification priorities
 
 1. **P0** Run the first attended cycle with the installed profile, following
    the checklist; capture `EXP ALL` before and after.
@@ -380,11 +377,11 @@ Then work through the [live-validation checklist](live-validation.md).
    the two armor types.
 4. **P1** Choose and verify a hunt that teaches Parry and Shield.
 5. **P1** Record Agility, Reflex and Strength from `INFO` and the last favor;
-   check the five titles with `;zovos-titles find`.
-6. **P2** Confirm a training box and turn the Locksmithing block on; confirm
-   a compendium for First Aid.
-7. **P2** Bring the hand-copied files under `RuntimeFiles.ps1`.
-8. **P3** Stealth, Engineering work orders, a primary-weapon hunt.
+   check available titles with `;zovos-titles find` after a scan.
+6. **P1** Verify the two daily-box selectors, stocked lockpick ring, and
+   textbook study before using the combined rotation.
+7. **P2** Compare the signature-leg weapon time, Stealth and town skill
+   changes in the block log. Engineering work orders remain manual.
 
 ## 10. Items requiring verification from the live character
 
@@ -392,7 +389,16 @@ See the [live-validation checklist](live-validation.md) for commands and
 expected results. In short: every town block's first run; combat magic and
 cambrinth; Guardian Spirit's order, reply and recast; `zovos-train` and
 `zovos-guardian` in Lich; armor classes; stats and favors for titles; the
-exact Empathy requirement for circle 141; a training box and compendium.
+exact Empathy requirement for circle 141; daily-box and textbook training.
+
+The later 26-minute lachmate hunt was cut short by a disconnect. It showed
+limited weapon progress and stronger Targeted Magic and Perception
+progress, but no measured improvement in Evasion, Tactics, Augmentation,
+Warding or Debilitation. The 12-hour schedule replay is **not** another
+measurement: with estimated lengths it runs all blocks, and with town
+blocks at their limits it runs every nonfallback block with zero modeled
+idle and a longest town wait of 469 minutes. Neither establishes learning
+gains or a guaranteed cadence.
 
 ## Testing
 

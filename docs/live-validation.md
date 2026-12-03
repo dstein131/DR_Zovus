@@ -1,26 +1,22 @@
 # Live-validation checklist
 
-Everything in the 2026-12-02 change was tested offline only. This page lists
-what still has to be seen in the game, in order, with the command to type
-and what to expect. Stop at the first step that does not behave as written
-and note what happened; do not work around it.
+The December 3 changes have not been exercised in game. Game observations
+from the previous profile are not proof for this rotation. Stop at the
+first unexpected result and note it; do not work around it.
 
 Rules for every step: attended, one script at a time, safe room unless the
-step says otherwise, and a manual `HEALTH` first. Commands starting with `,`
+step says otherwise, with a manual `HEALTH` and shock check first. Commands starting with `,`
 are Lich commands typed in Genie; capitals are game commands. Game replies
 are described, not quoted, unless they were read in a script; where the
 exact text is unknown the step says to record it.
-
-Status key: **Offline** = covered by tests; **Live** = not yet seen in game.
 
 ## 0. Prepare (no game connection)
 
 | # | Do | Expect |
 | --- | --- | --- |
 | 0.1 | `.\tools\validate.ps1` | Every check passes. |
-| 0.2 | `ruby tools\training_audit.rb plan --snapshot character\snapshots\20261201T171241Z.yaml --profile profiles\Zovos-setup.yaml --profile profiles\Zovos-t2.yaml --policy profiles\policy\Zovos-training.yaml` | No `ERROR` line. Two `WARN` lines only: `attunement` and `magic-training` are each started by several blocks. |
-| 0.3 | Read the list of changes at the top of `profiles\Zovos-t2.yaml` | Six changes; weapons, gear, zone and spells as before. |
-| 0.4 | Done on 2026-12-02 19:31Z with Lich and Genie closed: `Zovos-t2.yaml` to Lich's `scripts\profiles`, `zovos-train.lic` and `zovos-guardian.lic` to `scripts\custom`, each checked by SHA-256. The earlier `Zovos-t2.yaml` is in `.local\backups\manual-t2-20261202T193144401Z-14cffaba` | Three files in place. **Never install the profile without `zovos-train.lic`**: T2 would report a missing script and retry the weapon block without pause. |
+| 0.2 | `ruby tools\training_audit.rb schedule --profile profiles\Zovos-t2.yaml --hours 12 --worst-case` | Every nonfallback block runs in the model; this does not verify game gains or travel. |
+| 0.3 | `ruby tools\deploy.rb status` after [deployment](installation.md#deploy-back-up-and-restore) | All ten runtime files match the repository. Never install the T2 profile without its scripts and signature overlay. |
 
 Before validating the defensive Guardian Spirit order, confirm the active
 profiles use `command: warrior to behavior defensive`. Apply the shared
@@ -44,11 +40,11 @@ the shared map.
 
 | # | Do | Expect |
 | --- | --- | --- |
-| 2.1 | `,zovos-train report` | "No blocks recorded yet." |
+| 2.1 | `,zovos-train report` | Recent blocks, or "No blocks recorded yet." |
 | 2.2 | `,zovos-train t2 max=15 attunement rooms=16` | The power walk runs as it does today. When it ends: one line `[zovos-train] Attunement (power walk): completed, …` with Attunement's ranks and learning state before and after. `zovos-train-Zovos.jsonl` appears in Lich's `data` folder. |
 | 2.3 | `,zovos-train report` | The block from 2.2. |
 | 2.4 | `,zovos-train t2 max=1 outdoorsmanship 10 skip_magic room=851` | After about a minute Lich reports that zovos-train stopped `outdoorsmanship` (and `go2` if it was still walking); the line reads `timed_out`. `,list` shows neither. |
-| 2.5 | `,zovos-train t2 max=20 athletics skip_magic`, wait for the climb to begin, then `,kill zovos-train` | Lich reports `athletics` stopped by zovos-train; a `[WARN]` line reads `interrupted`. `,list` shows neither. `STOP CLIMB` if the character is still practicing. |
+| 2.5 | `,zovos-train t2 max=20 fair athletics skip_magic`, wait for the climb to begin, then `,kill zovos-train` | Lich reports `athletics` stopped; the wrapper logs `interrupted`. Verify `,list` and that climbing stopped (the upstream script sends `STOP CLIMB` in cleanup). |
 | 2.6 | `,zovos-train t2 hunting-buddy t2` is **not** run by hand here | — |
 
 Not tried on purpose: the refusal to start while bleeding or stunned.
@@ -56,7 +52,9 @@ It is covered offline; do not injure the character to see it.
 
 ## 3. Each town block once, by hand
 
-Run the exact line from the profile, one at a time, watching.
+Run one trainer at a time, watching. A manual wrapper invocation that
+matches a scheduled line can carry the block's existing backoff and fairness
+state. The lines below omit `fair` so old T2 timers don't defer these trials.
 
 | # | Line (after `,`) | Expect | Record |
 | --- | --- | --- | --- |
@@ -65,10 +63,12 @@ Run the exact line from the profile, one at a time, watching.
 | 3.3 | `zovos-train t2 max=15 outdoorsmanship 10 skip_magic room=851` | Ten COLLECT attempts in room 851 | Minutes taken |
 | 3.4 | `zovos-train t2 max=30 study-art scholarship` | One pass of the art gallery; `performance` starts in the background and stops at the end | Whether an instrument was played; minutes taken |
 | 3.5 | `zovos-train t2 max=30 appraisal` | The same gallery pass, stopping on Appraisal | Minutes taken |
-| 3.6 | `zovos-train t2 max=15 magic-training 10 Augmentation` (then Warding, Utility) | Walks to room 851; DISCERN once per spell; prepares about a fifth of the mana and charges the rest into the worn staff; casts; ends after ten minutes | Whether the staff charges while worn; **Arcana and Life Magic in the summary line** (they are listed when they change); mana and concentration at the end |
+| 3.6 | `zovos-train t2 max=20 also=Augmentation,Utility magic-training 15 Augmentation,Warding,Utility` | Verify each known spell separately first. The combined trainer goes to room 851 and chooses a skill that needs learning. | Confirm DISCERN, preparation, worn cambrinth charging, cast result, and mana/concentration. Check Arcana and Life Magic in the block report. |
+| 3.7 | Verify both daily trainers respond to `training box` and confirm a stocked lockpick ring, then `zovos-train t2 max=15 locksmithing` | Uses only the expected daily training boxes, not real or consumable boxes. Stop on a missing pick, wrong box, or uncertain reply. | Which trainers taught; verify stow and remaining picks. |
+| 3.8 | Verify the textbook selector and a readable chart, then `zovos-train t2 max=12 first-aid` | Reads the black leather textbook, then puts it away. | Check First Aid movement and the study result. |
 
-If a block takes longer than its `max=`, raise the limit in the profile
-before using it under T2.
+If a block times out, check why and review safe limits before running T2.
+Do not raise a limit simply to make a stuck trainer run longer.
 
 ## 4. One hunt, by hand, watched throughout
 
@@ -77,37 +77,50 @@ the estate have no life essence before any attack, as before.
 
 | # | Watch for | Expect | Record |
 | --- | --- | --- | --- |
-| 4.1 | `,hunting-buddy t2` start | hunting-buddy searches for a room with no other player, then announces a 30-minute hunt and starts `zovos-guardian` | — |
+| 4.1 | After the equipment and construct checks, `,hunting-buddy t2` start | First a signature leg (`construct t2 sig`), then the full rotation (`construct t2`); up to 20 minutes each. A full leg can be skipped. | Which legs started, and travel time. |
 | 4.2 | Guardian Spirit | On the initial cast and any natural recast, confirm your warrior appears and combat-trainer sends `COMMAND WARRIOR TO BEHAVIOR DEFENSIVE`. Stop if the summon or reply is unclear. | **The game's exact reply to that command** and whether Targeted Magic learns |
 | 4.3 | `zovos-guardian` | One line saying it is watching; nothing else unless a warrior goes missing, the spell drops three times in ten minutes, or another player arrives | Any warning and whether it was right |
 | 4.4 | Stance | With a melee weapon in hand, Parry at 100; with Bow, Crossbow, Slings or the offhand weapon, Evasion and Shield first | Stance lines |
 | 4.5 | Combat spells | Refresh, Manifest Force and Blood Staunching in turn; Strange Arrow and Lethargy at constructs. combat-trainer may announce that it is suppressing Targeted Magic or Debilitation after three casts with no gain | Which were suppressed |
 | 4.6 | Light Thrown | The club is thrown and picked up again | Whether Light Thrown moved |
 | 4.7 | If another player enters | `zovos-guardian` warns. Confirm defensive behavior; if uncertain, stop the hunt rather than relying on the warning alone | What you did |
-| 4.8 | End of hunt | hunting-buddy stops combat-trainer and `zovos-guardian`, releases cyclic spells, walks to the safe room | Guardian Spirit no longer active; hands empty |
+| 4.8 | `,zovos-stop` or normal end | Within the normal upstream hunt cleanup, hunting-buddy stops its children, releases cyclic spells, and returns to the safe room | Verify the actual room, cyclic, hands and script list. |
 | 4.9 | `EXP ALL` | — | Import; compare with 1.3 using `training_audit.rb plan --before … --after …` |
 
-## 5. Under T2
+`def` is a separate, unverified scuttler overlay, not a next step in this
+checklist. Do not select it automatically or rely on its crowd monitor to
+prevent Enrichment.
+
+## 5. Stationary mode (separate trial)
+
+After confirming the spell setup, stop T2 and other trainers, use a known
+quiet room, and try `,zovos-stay 1`. It does not navigate. Verify that the
+room is unchanged and that it stops without replacing a spell you already
+prepared. Try Performance separately after confirming the zills and song
+settings. `,kill zovos-stay` cancels the trial. A spell already sent or
+roundtime cannot be undone. If a cast or cleanup is unclear, stop and check
+the game state manually.
+
+## 6. Under T2
 
 | # | Do | Expect |
 | --- | --- | --- |
-| 5.1 | `,t2 t2` | T2 announces the first block below its start, then `EXECUTE zovos-train t2 …`. Each block ends with a `zovos-train` summary line. |
-| 5.2 | Let it run one full cycle | The hunt first, then town blocks in order for about 25 minutes, each at most once per cooldown, then the hunt again. No block repeats back to back. |
-| 5.3 | `,e $T2.shutdown` during a town block | T2 says it will shut down on the next check, finishes the block, and exits. The character stays where the block ended. |
-| 5.4 | `,t2 t2` again, then `,kill t2` during a **town** block | Lich reports zovos-train stopped by t2 and the trainer stopped by zovos-train; the block is recorded as `interrupted`; `,list` shows none of them. |
-| 5.5 | If you ever `,kill t2` during a hunt | T2 stops zovos-train, which stops hunting-buddy, which stops combat-trainer and `zovos-guardian`; cyclic spells are released. **The character is still in the hunting room and may be engaged**: `RETREAT`, stow, and walk out yourself. Prefer `,e $HUNTING_BUDDY.stop_hunting`, which ends the hunt cleanly and returns to the safe room. |
-| 5.6 | After the session: copy `zovos-train-Zovos.jsonl` to `.local\` and run `ruby tools\training_audit.rb blocks --log .local\zovos-train-Zovos.jsonl` | A table of every block: how often it ran, what it taught, and any block with three runs in a row and no progress. |
+| 6.1 | `,t2 t2` | T2 announces the first block below its start, then `EXECUTE zovos-train t2 …`. Each block ends with a `zovos-train` summary line. |
+| 6.2 | Inspect a few block transitions | Main hunt cooldown 60 minutes from its end; Empathy then due town blocks, with a fallback hunt if none are due. Cooldowns are minimums. Use `,force zovos-train report` if T2 already owns a wrapper instance. |
+| 6.3 | `,zovos-stop` | Asks T2 to stop after the current block and an active hunt to wind down. Town trainers finish or time out. Verify the children and location. |
+| 6.4 | Emergency only: `,kill t2` | Stops the script chain in place, **not** a walk back. The character may still be engaged. Verify `,list`, combat, cyclics and items immediately; use your known exit. |
+| 6.5 | Copy `zovos-train-Zovos.jsonl` to `.local\` and run `ruby tools\training_audit.rb blocks --log .local\zovos-train-Zovos.jsonl` | Compare learning-state increases, rank drain, and sampled combat/travel/held-item time. T2's own "Completed" banner only means the block returned. |
 
 Disconnects: Lich's scripts end with the connection. Nothing restarts by
 itself, and nothing should. After reconnecting, check `HEALTH`, where the
 character is and what is in hand before starting `,t2 t2` again.
 
-## 6. Roll back
+## 7. Roll back
 
-With Lich and Genie closed, copy
-`.local\backups\manual-t2-20261202T193144401Z-14cffaba\Zovos-t2.yaml` back
-into Lich's `scripts\profiles`. The two scripts can stay; no profile then
-refers to them. `,zovos-train reset all` clears any back-off.
+Close Lich and Genie and use `ruby tools\deploy.rb rollback` as in
+[installation](installation.md#deploy-back-up-and-restore). Backoff timers
+are character state, not runtime files; `,zovos-train reset all` is an
+explicit reset from an idle session, not a necessary part of file rollback.
 
 ## Still unverified after this checklist
 
@@ -115,4 +128,5 @@ refers to them. `,zovos-train reset all` clears any back-off.
 - Whether the perceive-health walk teaches Empathy at 841 ranks fast enough
   to matter for circle 141.
 - What the game does to Guardian Spirit when its warrior dies.
-- Stealth, First Aid, Locksmithing and Performance: no trainer is confirmed.
+- Whether the configured Stealth, First Aid, Locksmithing and Performance
+  paths teach reliably with this kit and setup.

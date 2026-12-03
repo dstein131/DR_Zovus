@@ -1,0 +1,50 @@
+=begin
+End a T2 session cleanly. Sends no game commands itself.
+
+How to use:
+  ;zovos-stop
+
+It asks hunting-buddy to end the hunt ($HUNTING_BUDDY.stop_hunting), which
+stops combat-trainer, releases the cyclic spell and walks back to the safe
+room, and asks T2 to stop once the current block has ended ($T2.shutdown).
+A town script keeps going until it ends or reaches its time limit; to stop
+that at once as well, use ;kill zovos-train.
+
+If something is wrong and nothing should move any more: ;kill t2 stops T2 and
+every script it started where the character stands, and releases the cyclic.
+=end
+
+stop = lambda do
+  log = ->(level, message) { respond("[#{Time.now.utc.strftime('%Y-%m-%dT%H:%M:%SZ')}] [#{level}] [zovos-stop] #{message}") }
+  unless defined?(Script)
+    log.call('WARN', 'Lich is not available.')
+    next
+  end
+
+  asked = []
+  unavailable = []
+  if Script.running?('t2')
+    if $T2.respond_to?(:shutdown)
+      $T2.shutdown
+      asked << 'T2 to stop after the current block'
+    else
+      unavailable << 'T2'
+    end
+  end
+  if Script.running?('hunting-buddy')
+    if $HUNTING_BUDDY.respond_to?(:stop_hunting)
+      $HUNTING_BUDDY.stop_hunting
+      asked << 'hunting-buddy to end the hunt and walk back'
+    else
+      unavailable << 'hunting-buddy'
+    end
+  end
+  if asked.empty? && unavailable.empty?
+    log.call('INFO', 'Neither T2 nor hunting-buddy is running; nothing to stop.')
+  elsif !asked.empty?
+    log.call('INFO', "Asked #{asked.join(' and ')}. Check the script list and location when they finish.")
+  end
+  log.call('WARN', "Could not request an orderly stop from #{unavailable.join(' and ')}; check the script list.") unless unavailable.empty?
+end
+
+stop.call
