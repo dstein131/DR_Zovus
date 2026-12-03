@@ -8,10 +8,18 @@
 # carries the same settings with change notes.
 #
 # T2 runs the first block, top to bottom, that has a skill below `start` and
-# whose exp_timers cooldown has passed, then rescans. The town blocks come
-# first so they run between hunts. Every script here exits on its own;
-# crossing-training never does, so T2 must not start it.
+# whose exp_timers cooldown has passed, then rescans. The hunt is first and
+# is gated by one skill so it can have a cooldown: after each 30-minute hunt
+# it cannot restart for 25 minutes, and the town blocks fill that window.
+# With the town blocks first, a 7-hour session on 2026-12-02 ran 74 town
+# blocks and no hunt. Every script here exits on its own; crossing-training
+# never does, so T2 must not start it.
 training_list:
+  - name: Weapon rotation
+    skill: Small Blunt
+    start: 32
+    scripts:
+      - hunting-buddy t2
   - name: Empathy (perceive health walk)
     skill: Empathy
     start: 25
@@ -57,36 +65,19 @@ training_list:
     start: 20
     scripts:
       - magic-training 10 Utility
-  - name: Weapon rotation
-    skill: &weapon_skills
-      - Small Edged
-      - Small Blunt
-      - Large Edged
-      - Large Blunt
-      - Twohanded Edged
-      - Twohanded Blunt
-      - Polearms
-      - Staves
-      - Bow
-      - Crossbow
-      - Slings
-      - Light Thrown
-      - Heavy Thrown
-      - Brawling
-      - Offhand Weapon
-    start: 32
-    scripts:
-      - hunting-buddy t2
 
-# T2 cooldowns in seconds. A block is not retried sooner than this, so one
-# that fails to teach cannot starve the others. Replaces the base list.
+# T2 cooldowns in seconds, counted from when a block ends. Small Blunt is the
+# hunt's cooldown: the town window. The two art gallery blocks take about 15
+# minutes each, so their long cooldowns make them take turns. Replaces the
+# base list.
 exp_timers:
+  Small Blunt: 1500
   Empathy: 600
   Attunement: 600
   Athletics: 900
   Outdoorsmanship: 900
-  Scholarship: 900
-  Appraisal: 900
+  Scholarship: 3000
+  Appraisal: 3000
   Augmentation: 900
   Warding: 900
   Utility: 900
@@ -142,7 +133,22 @@ training_abilities:
 hunting_info:
   - :zone: gigantic_lachmate
     :duration: 30
-    stop_on: *weapon_skills
+    stop_on:
+      - Small Edged
+      - Small Blunt
+      - Large Edged
+      - Large Blunt
+      - Twohanded Edged
+      - Twohanded Blunt
+      - Polearms
+      - Staves
+      - Bow
+      - Crossbow
+      - Slings
+      - Light Thrown
+      - Heavy Thrown
+      - Brawling
+      - Offhand Weapon
     args:
       - construct
 health_threshold: 60

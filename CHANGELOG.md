@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Fix T2 starving the hunt: with the town blocks first, a 7-hour session ran
+  74 town blocks and no hunt, Warding or Utility block. The hunt is now the
+  first block, gated by Small Blunt with a 25-minute cooldown, and the two
+  art gallery blocks take turns on 50-minute cooldowns. Document the
+  `performance` song search that floods `play`/`stop play`.
 - Add `zovos-titles.lic`: scans `TITLE PRE LIST` for every category, keeps
   the result in Lich's per-character variables, and searches or chooses a
   title by name. Upstream `titlecheck.lic` lists one category at a time and

@@ -124,7 +124,7 @@ gained in the 3.67 h window. Schedule refers to the working
 | Tactics | 751 | combat-trainer `training_abilities.Tactics` | unconfigured | non-damaging circle/bob/weave | Inferred |
 | Appraisal | 749 | crossing-training | listed, block disabled | `appraisal_training` items | Inferred |
 | Scholarship | 684 | crossing-training | listed, block disabled | study book | Inferred |
-| Performance | 593 | crossing-training | listed, block disabled | **no instrument seen** | Requires Live Verification |
+| Performance | 593 | `performance`, started in the background by `athletics` and `study-art` | indirect, runs during those blocks | worn thin-edged zills observed 2026-12-02; song search unfinished (see troubleshooting) | Confirmed (runs), Requires Live Verification (learning) |
 | Engineering | 503 | crossing-training work orders | unconfigured | tools, materials, approval | Requires Live Verification |
 | Outfitting | 218 | crossing-training work orders | unconfigured | as above | Requires Live Verification |
 | Forging | 145 | crossing-training work orders | unconfigured | as above | Requires Live Verification |
@@ -312,10 +312,11 @@ Still open:
   `,healer` treats anyone.
 - Whether `Perc Health` (added to the hunt 2026-12-01) moves Empathy in the
   lachmate estate, where every creature is a construct.
-- A first attended run of each town block enabled 2026-12-01: the perceive
-  health and attunement walks, climbing practice at Arthelun rocks,
-  collecting in room 851, the art gallery, and out-of-combat casting; and
-  that go2 gets from the lachmate estate back to Crossing with fare on hand.
+- Seven town blocks started and completed repeatedly in the 2026-12-02
+  session (Empathy, Attunement, Athletics, Outdoorsmanship, Scholarship,
+  Appraisal, Augmentation); whether each one taught was not captured. Still
+  unseen: the Warding and Utility blocks, the hunt under the reordered list,
+  and the trip between the lachmate estate and Crossing.
 - `PERCEIVE` and whether `magic_training_room` is needed for the
   out-of-combat magic block.
 - Shock status (cassava root `TOUCH`) before any new offensive or healing trial.

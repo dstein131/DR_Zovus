@@ -54,10 +54,12 @@ route-dependent skills are not configured.
 
 The weapon block is enabled at `start: 32` with a 30-minute hunt of
 standard gigantic lachmates (`gigantic_lachmate`, construct mode,
-`stop_on` all 15 weapons, `health_threshold: 60`). Since 2026-12-01 nine
-town blocks sit before it at `start: 20` (Empathy 25) with `exp_timers`
-cooldowns of 10–15 minutes, enabled from the installed scripts' code; none
-has had an attended first run yet. The route from Crossing
+`stop_on` all 15 weapons, `health_threshold: 60`). It is the first block,
+gated by Small Blunt with a 25-minute `exp_timers` cooldown, so each hunt is
+followed by a town window. Eight town blocks follow at `start: 20`
+(Empathy 25) with cooldowns of 10–50 minutes. A first attempt on 2026-12-01
+put the town blocks ahead of the hunt; in the next 7-hour session T2 ran 74
+town blocks and no hunt. The route from Crossing
 uses Alfren's Ferry via `bescort`, which needs fare on hand
 (`bescort_fare_handling` is off, so it will not visit a bank).
 

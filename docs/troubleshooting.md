@@ -50,6 +50,22 @@ missing from `weapon_training` are expected at this stage. They mean
 Do not add placeholder gear or change dance mode to silence the validator.
 Verify the actual equipment and pick an intended training setup first.
 
+## The zills play and stop over and over
+
+`athletics` (climbing practice) and `study-art` start upstream
+`performance` in the background. It finds a song by starting at the easiest
+of 64 and stepping up one song per `play`/`stop play` pair while the game
+says "effortlessly". That search is remembered in Lich's `song` variable,
+but the Athletics block starts climbing three seconds later, the game then
+refuses `PLAY`, and the search is cut short, so it resumes at every start.
+A "dirtiness may affect your performance" reply also ends the search early,
+on a song that is too easy.
+
+Run `,performance checksong` once while standing still with clean zills. It
+steps through the list in one go, exits by itself, and later starts send a
+single `play`. Lich saves the variable within five minutes or on a normal
+exit.
+
 ## Conflict or interrupted write
 
 1. Stop other writers, preserve any unexpected file and the backup/manifest
