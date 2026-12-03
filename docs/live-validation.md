@@ -22,12 +22,11 @@ Status key: **Offline** = covered by tests; **Live** = not yet seen in game.
 | 0.3 | Read the list of changes at the top of `profiles\Zovos-t2.yaml` | Six changes; weapons, gear, zone and spells as before. |
 | 0.4 | Done on 2026-12-02 19:31Z with Lich and Genie closed: `Zovos-t2.yaml` to Lich's `scripts\profiles`, `zovos-train.lic` and `zovos-guardian.lic` to `scripts\custom`, each checked by SHA-256. The earlier `Zovos-t2.yaml` is in `.local\backups\manual-t2-20261202T193144401Z-14cffaba` | Three files in place. **Never install the profile without `zovos-train.lic`**: T2 would report a missing script and retry the weapon block without pause. |
 
-`Zovos-setup.yaml` was not touched. It is managed by `deploy.ps1`, and its one
-pending change (no aggressive order for Guardian Spirit in the shared file)
-is still in `profiles\proposed\Zovos-setup.yaml`. To apply it, copy that file
-over `profiles\Zovos-setup.yaml`, set `deploymentMode` to `allow-apply` in
-`config\environment.local.json` and run `.\tools\deploy.ps1 -Apply`. The `t2`
-hunt does not depend on it.
+Before validating the defensive Guardian Spirit order, confirm the active
+profiles use `command: warrior to behavior defensive`. Apply the shared
+`Zovos-setup.yaml` with the [deployment tool](installation.md). If the live T2
+profile defines its own `buff_spells`, update that profile too; it overrides
+the shared map.
 
 ## 1. Baseline (safe room, nothing running)
 
@@ -79,12 +78,12 @@ the estate have no life essence before any attack, as before.
 | # | Watch for | Expect | Record |
 | --- | --- | --- | --- |
 | 4.1 | `,hunting-buddy t2` start | hunting-buddy searches for a room with no other player, then announces a 30-minute hunt and starts `zovos-guardian` | — |
-| 4.2 | Guardian Spirit | Cast once. After a warrior is in the room combat-trainer sends COMMAND WARRIOR TO BEHAVIOR AGGRESSIVE | **The game's exact reply to that command** |
+| 4.2 | Guardian Spirit | On the initial cast and any natural recast, confirm your warrior appears and combat-trainer sends `COMMAND WARRIOR TO BEHAVIOR DEFENSIVE`. Stop if the summon or reply is unclear. | **The game's exact reply to that command** and whether Targeted Magic learns |
 | 4.3 | `zovos-guardian` | One line saying it is watching; nothing else unless a warrior goes missing, the spell drops three times in ten minutes, or another player arrives | Any warning and whether it was right |
 | 4.4 | Stance | With a melee weapon in hand, Parry at 100; with Bow, Crossbow, Slings or the offhand weapon, Evasion and Shield first | Stance lines |
 | 4.5 | Combat spells | Refresh, Manifest Force and Blood Staunching in turn; Strange Arrow and Lethargy at constructs. combat-trainer may announce that it is suppressing Targeted Magic or Debilitation after three casts with no gain | Which were suppressed |
 | 4.6 | Light Thrown | The club is thrown and picked up again | Whether Light Thrown moved |
-| 4.7 | If another player enters | `zovos-guardian` warns. Decide: COMMAND WARRIOR TO BEHAVIOR DEFENSIVE (or PASSIVE), or leave | What you did |
+| 4.7 | If another player enters | `zovos-guardian` warns. Confirm defensive behavior; if uncertain, stop the hunt rather than relying on the warning alone | What you did |
 | 4.8 | End of hunt | hunting-buddy stops combat-trainer and `zovos-guardian`, releases cyclic spells, walks to the safe room | Guardian Spirit no longer active; hands empty |
 | 4.9 | `EXP ALL` | — | Import; compare with 1.3 using `training_audit.rb plan --before … --after …` |
 

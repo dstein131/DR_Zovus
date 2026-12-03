@@ -110,15 +110,12 @@ priority_weapons:
   - Staves
   - Small Blunt
 
-# Guardian Spirit for this hunt only. combat-trainer casts it when it is not
-# active and, once a warrior is in the room, sends COMMAND WARRIOR TO
-# BEHAVIOR AGGRESSIVE. An aggressive warrior attacks every creature in the
-# room, including other players' warriors; hunting-buddy only settles in a
-# room with no other player, and zovos-guardian warns if one arrives.
+# The hunt profile replaces the shared buff_spells map. Keep Guardian Spirit's
+# defensive order in both so combat-trainer uses it with or without T2.
 buff_spells:
   Guardian Spirit:
     use_auto_mana: true
-    command: warrior to behavior aggressive
+    command: warrior to behavior defensive
 
 # Out-of-combat training_spells and magic_training_room are in
 # Zovos-setup.yaml, because magic-training reads only that file.

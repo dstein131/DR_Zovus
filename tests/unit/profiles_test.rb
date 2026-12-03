@@ -38,8 +38,7 @@ class ProfilesTest < Minitest::Test
       assert_equal ["khor'vela staff", 200, []], file(setup).values_at('cambrinth', 'cambrinth_cap', 'friends'), setup
       assert_equal({ 'Augmentation' => 'Refresh', 'Warding' => 'Manifest Force', 'Utility' => 'Blood Staunching' }, spell_names(file(setup)['training_spells']), setup)
     end
-    changed = file(PAIRS['working'][0]).keys.reject { |key| file(PAIRS['working'][0])[key] == file(PAIRS['proposed'][0])[key] }
-    assert_equal ['buff_spells'], changed, 'the proposed setup file changes only the Guardian Spirit entry'
+    assert_equal file(PAIRS['working'][0]), file(PAIRS['proposed'][0]), 'the proposed setup mirrors the shared settings'
   end
 
   def test_combat_magic_and_hunt_safety_are_intact_in_both_hunt_files
@@ -175,16 +174,16 @@ class ProfilesTest < Minitest::Test
 
   # --- Guardian Spirit -------------------------------------------------------
 
-  def test_guardian_spirit_is_aggressive_only_in_the_reviewed_hunt
-    hunt = file(PAIRS['working'][1])
-    spell = hunt['buff_spells']['Guardian Spirit']
-    assert_equal({ 'use_auto_mana' => true, 'command' => 'warrior to behavior aggressive' }, spell)
-    assert_equal ['zovos-guardian'], hunt['hunting_info'].first['during']
-    refute hunt.key?('cyclic_no_release'), 'cyclic spells are released when the scripts stop'
-    assert_equal [], hunt['t2_after_shutdown']
-    assert_equal 'Zovos-t2.yaml', merged('working').source_of('buff_spells'), 'the hunt file, not the shared file, decides the order'
-    staged = file(PAIRS['proposed'][0])['buff_spells']['Guardian Spirit']
-    assert_equal({ 'use_auto_mana' => true }, staged, 'staged for the shared file: no order, so the warrior stays passive elsewhere')
+  def test_guardian_spirit_uses_defensive_post_cast_command_with_or_without_t2
+    expected = { 'use_auto_mana' => true, 'command' => 'warrior to behavior defensive' }
+    PAIRS.each do |pair, (setup, hunt)|
+      assert_equal expected, file(setup).dig('buff_spells', 'Guardian Spirit'), setup
+      profile = merged(pair)
+      assert_equal expected, profile['buff_spells']['Guardian Spirit'], hunt
+      assert_equal ['zovos-guardian'], profile.hunting_info.first['during']
+      assert_nil profile['cyclic_no_release'], 'cyclic spells are released when the scripts stop'
+      assert_equal [], profile['t2_after_shutdown']
+    end
   end
 
   def test_scripts_named_by_the_hunt_profile_exist_in_the_repository

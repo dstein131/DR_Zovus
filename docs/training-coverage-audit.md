@@ -53,10 +53,10 @@ Tags: **Confirmed** = read in installed code or observed live for Zovos;
   (edged 519 ≥ 400, blunt 530 ≥ 500). What is unknown is stats and favors.
   **Confirmed against the Elanthipedia title pages; the game's TITLE list
   Requires Live Verification.**
-- **Guardian Spirit's aggressive order is in the shared profile**, so every
-  hunt profile inherits it, and it is sent whether or not a warrior arrived.
-  Since the install the `t2` hunt sets its own order instead; the shared
-  file still carries the old one for any other profile. **Confirmed (code).**
+- **The old shared profile sent an aggressive order** immediately after a
+  Guardian Spirit cast. The shared and T2 profiles now request defensive
+  behavior with the combat-trainer `command:` hook. **Confirmed (code);
+  requires attended verification of the reply.**
 - **A controlled shutdown does not strand the character**: hunting-buddy
   returns to the safe room itself before T2 regains control. The earlier
   audit said otherwise. **Confirmed (code).**
@@ -70,14 +70,13 @@ What was built in response (tested offline only):
 | Stay safe between blocks | `zovos-train` will not start a block while bleeding, stunned, dead or under `health_threshold`, and asks T2 to shut down |
 | Parry and Chain first | `priority_defense: Parry Ability`; a policy file and `training_audit.rb plan` that check armor, defenses and priorities against real ranks |
 | Weapons and titles | `priority_weapons: [Staves, Small Blunt]`; `training_audit.rb titles` |
-| Guardian Spirit safeguards | aggressive order moved to the reviewed hunt profile and sent with `command:`; `zovos-guardian.lic` watches the warrior |
+| Guardian Spirit safeguards | defensive order in shared and T2 profiles, sent with `command:`; `zovos-guardian.lic` watches the warrior |
 | Locksmithing | a drafted block, switched off until a training box is confirmed |
 
 `Zovos-t2.yaml`, `zovos-train.lic` and `zovos-guardian.lic` were installed
 on 2026-12-02 after this audit, with Lich and Genie closed; none has run in
-game yet. The one change to the shared `Zovos-setup.yaml` is still staged in
-[`profiles/proposed/`](../profiles/proposed/), because that file belongs to
-the deploy tool. See [section 8](#8-recommended-configuration-changes).
+game yet. That install predates the defensive order. See
+[section 8](#8-recommended-configuration-changes).
 
 ## 2. Repository audit findings
 
@@ -342,7 +341,7 @@ still staged in `profiles/proposed/Zovos-setup.yaml`.
 | 2 | `max=` on every town block (15–30 min) | `athletics` can loop forever; a stuck walk would too | Confirm no block needs longer than its limit |
 | 3 | `priority_defense: Parry Ability` | Parry is the lowest defense and counted for Weapon TDPs | Watch stance changes in one hunt |
 | 4 | `priority_weapons: [Staves, Small Blunt]` | Tie-breaker toward the two primaries | None; it changes order only |
-| 5 | Guardian Spirit: no order in the shared file; `command: warrior to behavior aggressive` in the t2 file; `during: [zovos-guardian]` | Aggression only in the reviewed hunt; order sent once a warrior is present; loss and company reported | Capture the game's reply to the order; watch a recast |
+| 5 | Guardian Spirit: `command: warrior to behavior defensive` in both profiles; `during: [zovos-guardian]` in T2 | Defensive order after a cast; the watcher reports loss and company | Capture the game's reply, confirm learning, and watch a natural recast |
 | 6 | `stop_on_high_threshold: 32` written out | Lets the tool check `start` against it | None; it is the inherited value |
 | 7 | `Locksmithing` block at `start: 0` | Finite trainer ready once a box is confirmed | Name the box, set `pick_live_boxes: false`, then `start: 20` |
 | 8 | `t2_after_shutdown` stays `[]` | A shutdown asked for because the character is hurt should move nothing | — |

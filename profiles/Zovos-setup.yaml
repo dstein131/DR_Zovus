@@ -11,21 +11,12 @@ cambrinth_cap: 200
 # healer.lic treats only these characters. Empty means nobody.
 friends: []
 
-# Guardian Spirit (cyclic, prep 5-25) in every hunt: combat-trainer summons
-# the warrior and recasts it when it drops. It arrives passive, so the order
-# after each cast sets it aggressive: it then attacks any creature in the
-# room, including other people's warriors. The reply text to that order is
-# unverified; the matches only end the wait.
+# Guardian Spirit (cyclic, prep 5-25) in every hunt. Use combat-trainer's
+# post-cast command to switch the warrior from passive to defensive.
 buff_spells:
   Guardian Spirit:
     use_auto_mana: true
-    after:
-      - message: command warrior to behavior aggressive
-        matches:
-          - warrior
-          - Command what
-          - You can't
-          - You cannot
+    command: warrior to behavior defensive
 
 # magic-training.lic (out of combat) reads only this file. Room 851 is the
 # base safe room, Wilds, Pine Needle Path, where the upstream town trainer

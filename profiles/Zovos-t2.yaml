@@ -23,11 +23,8 @@
 #      a melee weapon is held. priority_weapons breaks ties toward Staves and
 #      Small Blunt; it is a tie-breaker in the installed combat-trainer, not
 #      a weight.
-#   4. Guardian Spirit's aggressive order is set here with `command:`, for
-#      which combat-trainer waits until a warrior is in the room, and
-#      zovos-guardian watches the warrior during the hunt. Zovos-setup.yaml
-#      still carries the older order for any other profile until
-#      proposed/Zovos-setup.yaml is deployed.
+#   4. The hunt uses the same defensive Guardian Spirit order as the shared
+#      profile. zovos-guardian watches the warrior during the hunt.
 #   5. stop_on_high_threshold is written out (the base value) so the hunt
 #      block's start can be checked against it offline.
 #   6. A Locksmithing block is drafted with start: 0 (off) until a training
@@ -143,15 +140,12 @@ priority_weapons:
   - Staves
   - Small Blunt
 
-# Guardian Spirit for this hunt only. combat-trainer casts it when it is not
-# active and, once a warrior is in the room, sends COMMAND WARRIOR TO
-# BEHAVIOR AGGRESSIVE. An aggressive warrior attacks every creature in the
-# room, including other players' warriors; hunting-buddy only settles in a
-# room with no other player, and zovos-guardian warns if one arrives.
+# The hunt profile replaces the shared buff_spells map. Keep Guardian Spirit's
+# defensive order in both so combat-trainer uses it with or without T2.
 buff_spells:
   Guardian Spirit:
     use_auto_mana: true
-    command: warrior to behavior aggressive
+    command: warrior to behavior defensive
 
 # Out-of-combat training_spells and magic_training_room are in
 # Zovos-setup.yaml, because magic-training reads only that file.

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Set Guardian Spirit to defensive after each combat-trainer cast in the
+  shared and T2 profiles, replacing the aggressive order.
 - Start Zovos's zills training at `concerto` instead of cached `folk`. Document
   how to set the Lich variable on another PC and check Performance learning.
 - Fix T2 starving the hunt: with the town blocks first, a 7-hour session ran
