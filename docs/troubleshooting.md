@@ -87,24 +87,14 @@ search instead, run `,performance checksong` on its own, not while climbing.
 
 ## Conflict or interrupted write
 
-1. Stop other writers, preserve any unexpected file and the backup/manifest
-   directory separately, then run `.\tools\status.ps1`. With `DEBUG` it shows
-   the last recorded, current and candidate hashes.
-2. An unowned destination is never automatically adopted, even with an
-   identical hash. Preserve an existing Zovos profile, compare it with the
-   repo profile and review which settings should migrate. Only the operator
-   decides whether to move an unowned file out of the selected target so a
-   subsequent preview can show `New`. Never discard the original.
-3. For changed owned files, preserve the current bytes before reconciling.
-   The tools will not overwrite drift. If the operator verifies an archived
-   copy matches the expected manifest hash, they may manually put those
-   expected bytes back before previewing a restore. Do not edit the manifest
-   just to force an overwrite.
-4. Use the printed backup ID once the expected state is clean; previews show
-   exactly what can be restored. A missing owned file can be restored from a
-   matching backup. A new file has no preimage and no automatic uninstall.
-   If a write succeeded but the manifest update failed, treat it as drift or
-   unowned until inspected; the previous bytes may be in the pre-write backup.
-5. If metadata is absent, corrupt, or mismatched, keep copies and reconcile
-   manually. Do not start another deployment with a fresh backup directory
-   just to bypass conflict detection.
+1. Close the runtime and other writers. Preserve unexpected files and the
+   local deployment metadata separately, then run `ruby tools\deploy.rb status`.
+2. `unowned` or `drift` means the runtime bytes differ and are not a known
+   installed revision. Compare with the last known source and decide which
+   changes to keep. Never discard an unexplained difference.
+3. If an apply was interrupted, `status` prints the latest backup ID.
+   `rollback` accepts only files matching their pre-apply or installed hashes
+   and refuses unexpected bytes before modifying any file. Do not start a
+   new apply over an unresolved one.
+4. If metadata is absent, damaged, or for another installation, reconcile
+   from private copies. Do not edit deployment state to bypass a conflict.

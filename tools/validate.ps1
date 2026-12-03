@@ -60,7 +60,6 @@ try {
         foreach ($test in Get-ChildItem -LiteralPath 'tests\unit' -Filter '*_test.rb' -File | Sort-Object Name) {
             Invoke-Ruby @($test.FullName)
         }
-        & '.\tests\integration\runtime-files.tests.ps1'
     }
 } finally {
     Pop-Location

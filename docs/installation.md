@@ -13,7 +13,7 @@ launch arguments, selected game instance, or whether the proxy can connect.
 | Lich scripts/data | `scripts` has 12 immediate files, including `go2.lic` and `jinx.lic`. `scripts\profiles` and `scripts\custom` were absent. `data` exists; its content was not opened. No Zovos profile found in inspected locations. |
 | Genie | `%LOCALAPPDATA%\Genie5\current\Genie5.exe` reports **5.0.0**, not the brief's 5.5.0. `Config` exists; `Profiles` and `Scripts` had no immediate files. |
 | Git and PowerShell | Git 2.51.0.windows.1; Windows PowerShell 5.1.26100.9818. `pwsh` not found on `PATH`. |
-| Current blocker | DR-Scripts is not bootstrapped in the discovered tree. Neither login nor game state was tested. |
+| At discovery | DR-Scripts was not yet bootstrapped. The later training audit reviewed the installed Lich 5.25.0 and DR-Scripts files; offline inspection is not a live check. |
 
 Do not treat these paths as defaults for another machine. The discovery tool
 checks explicit config, named environment variables, the Ruby4Lich5/Genie
@@ -31,14 +31,14 @@ overrides. Use absolute drive paths with escaped backslashes in JSON and
 `null` on optional paths. `rubyExecutable` can be set independently for
 offline checks. `-ConfigPath` selects a different local configuration.
 
-Deployment only supports the conventional `custom` and `profiles` folders
-under the selected Lich scripts directory. Discovery can display other paths,
-but deployment refuses ambiguous or instance-specific profile layouts.
-`genieRoot` and `genieScriptsDir` are discovery hints, not write targets.
-The default backup is `.local\backups`; alternatively choose a private
-absolute path outside the runtime and repository. Use a separate backup
-location per installation. `logLevel: "DEBUG"` adds hashes; output remains
-local to the invoking terminal.
+Deployment writes only to the conventional `scripts\custom` and
+`scripts\profiles` folders under `lichRoot`. If Lich is configured to read
+other paths or instance-specific profiles, do not apply until you have
+confirmed this is the active destination. `--lich-root` can select a Lich
+root when no local configuration is available. `genieRoot` and
+`genieScriptsDir` are discovery hints, not write targets. The Ruby deployer
+uses `.local\deploy` for runtime-bound state and backups; it does not use
+the old PowerShell `deploymentMode`, `backupDirectory` or `logLevel` options.
 
 ## Verify the connection and bootstrap DR-Scripts
 
@@ -60,28 +60,36 @@ local to the invoking terminal.
    [Configuring DR-Scripts with a new Lich installation](https://github.com/elanthia-online/dr-scripts/wiki/Configuring-DR%E2%80%90Scripts-with-a-new-Lich-installation).
    Read the steps before making runtime changes. Check for `base.yaml`,
    `base-empty.yaml`, and the community `validate.lic` in the active scripts
-   tree. Review any existing Zovos profile; this project's tooling does not
-   adopt or overwrite it.
+   tree. Review any existing Zovos profile before replacing it.
 
 ## Deploy, back up, and restore
 
-Run validation, close the game and runtime, then run `.\tools\deploy.ps1`.
-Review both targets and the expected states. To explicitly approve a live
-write, set `deploymentMode` to `allow-apply` locally and run
-`.\tools\deploy.ps1 -Apply`. Return the local mode to `preview` after applying.
+Run offline validation and close both Lich and Genie. The December 3
+authorization covers committing, pushing, and installing this reviewed
+project change on the chosen Lich installation. It does not cover gameplay,
+upstream updates, unrelated files, or overwriting unexplained local changes.
 
-- `.\tools\status.ps1`: inspect ownership and drift without writing.
-- `.\tools\backup.ps1`: explicitly saves existing, clean managed files,
-  prints a backup ID, and does not change runtime files.
-- `.\tools\restore.ps1 -BackupId ID`: dry run; verifies the selected backup
-  against its manifest. Replace `ID` with the printed ID.
-- Add `-File profile` or `-File status` for a selective restore. Omit
-  `-File` to restore everything actually in that backup. After reviewing the
-  plan, `-Apply` plus `allow-apply` authorizes the write.
-- In the next attended Genie session run `,zovos-status` and manually compare
-  cached results with game state. Run `,validate`; optionally run
-  `,validate verbose` to see checks. A successful YAML check does not imply
-  combat readiness. See [starter profile combat diagnostics](troubleshooting.md#starter-profile-combat-diagnostics)
-  before acting on validation output.
+```powershell
+$ruby = (Get-Content config\environment.local.json | ConvertFrom-Json).rubyExecutable
+& $ruby tools\deploy.rb status
+& $ruby tools\deploy.rb apply
+& $ruby tools\deploy.rb status
+```
+
+`status` is read-only. `apply` backs up every affected file before writing
+and verifies the installed hashes. It refuses to overwrite an unowned or
+changed file by default. Use `apply --force` only after identifying and
+reviewing the exact differences and explicitly approving their replacement.
+Keep the backup ID and `.local\deploy` private.
+
+To undo the latest apply with Lich and Genie closed, run
+`& $ruby tools\deploy.rb rollback`. An optional backup ID must name the
+latest apply. Rollback checks for live drift before restoring existing files
+and removing files created by that apply. It does not start the app. Older
+manual and PowerShell backups are separate and are not interpreted by this
+tool. See [conflicts and interrupted writes](troubleshooting.md#conflict-or-interrupted-write).
+
+In the next attended session, run `,zovos-status` and `,validate t2`. Follow
+the [live checks](live-validation.md) before starting any training.
 
 No CI job, VS Code task, or provider installs or updates Lich/Genie for you.
