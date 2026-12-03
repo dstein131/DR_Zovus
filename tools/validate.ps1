@@ -35,7 +35,7 @@ try {
         }
         $required = @('README.md', 'CHANGELOG.md', '.github\copilot-instructions.md')
         $required += @('architecture','installation','character','combat-empath','training-plan','upstream-reference',
-            'scripting-conventions','troubleshooting','roadmap') | ForEach-Object { "docs\$_.md" }
+            'scripting-conventions','troubleshooting','roadmap','training-coverage-audit','live-validation') | ForEach-Object { "docs\$_.md" }
         foreach ($file in $required) {
             if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Required document missing: $file" }
         }

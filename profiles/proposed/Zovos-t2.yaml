@@ -1,85 +1,74 @@
 # yaml-language-server: $schema=none
 # PROPOSED T2 profile for Zovos. Not read by tools/deploy.ps1. It currently
-# carries the same settings as ../Zovos-t2.yaml (the working profile); use it
-# to stage the next change before it is installed.
+# carries the same settings as ../Zovos-t2.yaml (promoted and installed on
+# 2026-12-02); use it to stage the next change before it is installed.
 #
-# What changed on 2026-12-01, all applied to the working profile:
-#   1. Light Thrown uses the thrown haralun club; the `whip` override on the
-#      leather whip taught nothing (0/34 after 3.7 h).
-#   2. Combat magic from the SPELLS listing: one spell per skill, mana from
-#      the game's own DISCERN (use_auto_mana), charged through the worn staff
-#      set in Zovos-setup.yaml. Strange Arrow is damaging and has no
-#      `harmless` flag, so combat-trainer casts it only in construct mode.
-#   3. Perc Health and Tactics added to training_abilities.
-#   4. Town training rebuilt as one terminating script per skill with
-#      exp_timers cooldowns. The earlier blocks called crossing-training,
-#      which never exits and would have hung T2.
-#   6. 2026-12-02: hunt moved first with a 25-minute cooldown, because town
-#      blocks placed ahead of it starved it completely.
-#   5. TDP (TDP INFO 2026-12-01): only Parry + Small Blunt feed Weapon TDPs
-#      and Shield + Light Armor feed Armor TDPs. The rotation is kept for
-#      breadth; see the audit for a narrower TDP-focused option.
-# Still off because the items are unconfirmed: First Aid (compendium),
-# Performance (instrument), Locksmithing (boxes), Arcana (crystal), Stealth,
-# Thievery and crafting.
-## T2 runs the first block, top to bottom, that has a skill below `start` and
+# T2 runs the first block, top to bottom, that has a skill below `start` and
 # whose exp_timers cooldown has passed, then rescans. The hunt is first and
-# is gated by one skill so it can have a cooldown: after each 30-minute hunt
-# it cannot restart for 25 minutes, and the town blocks fill that window.
-# With the town blocks first, a 7-hour session on 2026-12-02 ran 74 town
-# blocks and no hunt. Every script here exits on its own; crossing-training
-# never does, so T2 must not start it.
+# is gated by one skill, because T2 gives a cooldown only to a block with a
+# single skill: after each 30-minute hunt it cannot restart for 25 minutes,
+# and the town blocks fill that window. With the town blocks first, a 7-hour
+# session on 2026-12-02 ran 74 town blocks and no hunt. crossing-training
+# never exits, so T2 must not start it.
 training_list:
   - name: Weapon rotation
     skill: Small Blunt
     start: 32
     scripts:
-      - hunting-buddy t2
+      - zovos-train t2 hunting-buddy t2
   - name: Empathy (perceive health walk)
     skill: Empathy
     start: 25
     scripts:
-      - attunement health rooms=10
+      - zovos-train t2 max=20 attunement health rooms=10
   - name: Attunement (power walk)
     skill: Attunement
     start: 20
     scripts:
-      - attunement rooms=16
+      - zovos-train t2 max=15 attunement rooms=16
   - name: Athletics (climbing practice)
     skill: Athletics
     start: 20
     scripts:
-      - athletics skip_magic
+      - zovos-train t2 max=20 athletics skip_magic
   - name: Outdoorsmanship (collecting)
     skill: Outdoorsmanship
     start: 20
     scripts:
-      - outdoorsmanship 10 skip_magic room=851
+      - zovos-train t2 max=15 outdoorsmanship 10 skip_magic room=851
   - name: Scholarship (art gallery)
     skill: Scholarship
     start: 20
     scripts:
-      - study-art scholarship
+      - zovos-train t2 max=30 study-art scholarship
   - name: Appraisal (art gallery)
     skill: Appraisal
     start: 20
     scripts:
-      - appraisal
+      - zovos-train t2 max=30 appraisal
   - name: Augmentation (out of combat)
     skill: Augmentation
     start: 20
     scripts:
-      - magic-training 10 Augmentation
+      - zovos-train t2 max=15 magic-training 10 Augmentation
   - name: Warding (out of combat)
     skill: Warding
     start: 20
     scripts:
-      - magic-training 10 Warding
+      - zovos-train t2 max=15 magic-training 10 Warding
   - name: Utility (out of combat)
     skill: Utility
     start: 20
     scripts:
-      - magic-training 10 Utility
+      - zovos-train t2 max=15 magic-training 10 Utility
+  # Off (start: 0). To turn it on, name an owned daily trainer in
+  # training_box_list, set pick_live_boxes: false so no live box is picked,
+  # confirm lockpicks are on a ring, then set start: 20.
+  - name: Locksmithing (training box)
+    skill: Locksmithing
+    start: 0
+    scripts:
+      - zovos-train t2 max=20 locksmithing
 
 # T2 cooldowns in seconds, counted from when a block ends. Small Blunt is the
 # hunt's cooldown: the town window. The two art gallery blocks take about 15
@@ -96,18 +85,45 @@ exp_timers:
   Augmentation: 900
   Warding: 900
   Utility: 900
+  Locksmithing: 600
 
 t2_avoids: []
 t2_before_startup: []
+# Left empty on purpose: zovos-train asks T2 to shut down when the character
+# is hurt, and a shutdown should then move nothing. After a normal hunt
+# hunting-buddy has already returned to safe_room.
 t2_after_shutdown: []
 t2_skip_awaken: true
 t2_burgle_every_block: false
 
+# hunting-buddy ends a hunt when every stop_on skill reaches this. The weapon
+# block's start must not be higher, or T2 would start hunts that end at once.
+stop_on_high_threshold: 32
+
+# Parry Ability first whenever the held weapon can parry; combat-trainer
+# picks the second defense by learning state. Bow, Crossbow, Slings and
+# Offhand Weapon keep the base stances (Evasion and Shield Usage first).
+priority_defense: Parry Ability
+
+# Tie-breaker only: among weapons at the same learning state these go first.
+priority_weapons:
+  - Staves
+  - Small Blunt
+
+# Guardian Spirit for this hunt only. combat-trainer casts it when it is not
+# active and, once a warrior is in the room, sends COMMAND WARRIOR TO
+# BEHAVIOR AGGRESSIVE. An aggressive warrior attacks every creature in the
+# room, including other players' warriors; hunting-buddy only settles in a
+# room with no other player, and zovos-guardian warns if one arrives.
+buff_spells:
+  Guardian Spirit:
+    use_auto_mana: true
+    command: warrior to behavior aggressive
+
 # Out-of-combat training_spells and magic_training_room are in
 # Zovos-setup.yaml, because magic-training reads only that file.
 
-# Guardian Spirit and cambrinth come from Zovos-setup.yaml, so every hunt
-# profile gets them.
+# Cambrinth comes from Zovos-setup.yaml, so every hunt profile gets it.
 
 # Combat magic. combat-trainer casts one of these every combat_spell_timer
 # (base: 45 s) while the skill is below magic_exp_training_max_threshold.
@@ -164,6 +180,9 @@ hunting_info:
       - Offhand Weapon
     args:
       - construct
+    # Started and stopped by hunting-buddy around the hunt; sends nothing.
+    during:
+      - zovos-guardian
 health_threshold: 60
 sell_loot_skip_bank: true
 loot_bodies: false

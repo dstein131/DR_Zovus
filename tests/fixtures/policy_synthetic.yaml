@@ -1,0 +1,37 @@
+# Synthetic training policy for tests. Not a real character.
+schema_version: 1
+character: Testname
+guild: Empath
+goals:
+  - Circle progression
+  - Defenses
+circle:
+  current: 42
+  target: 43
+  requirements:
+    - { skill: Empathy, ranks: 250, verified: false, source: synthetic }
+    - { skill: Appraisal, ranks: 90, verified: true, source: synthetic }
+defenses:
+  priority: Shield Usage
+  monitor: [Shield Usage, Defending]
+armor:
+  primary: Chain Armor
+  max_types: 2
+  skills: [Light Armor, Chain Armor, Brigandine]
+  revert_gear_set: standard
+  worn:
+    - { item: leather cap, armor_skill: Light Armor, covers: head }
+    - { item: mail shirt, armor_skill: null, covers: null }
+weapons:
+  signature: Small Edged
+  primary: [Small Edged, Small Blunt]
+  considered: [Small Edged, Small Blunt, Large Edged]
+titles:
+  - Blade Title
+  - Stat Title
+stats: {}
+classification:
+  manual:
+    Thievery: "legal risk"
+  deferred:
+    Forging: "no effect"

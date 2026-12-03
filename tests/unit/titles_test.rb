@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'minitest/autorun'
+require_relative '../support/lich_script'
 
 Script = Struct.new(:vars) unless defined?(Script)
 def Script.current = @current ||= new([])
@@ -44,7 +45,7 @@ class TitlesTest < Minitest::Test
 
   def run_script(arguments = nil)
     Script.current.vars.replace(arguments ? [arguments] + arguments.split : [])
-    eval(File.read(SCRIPT_PATH), binding, SCRIPT_PATH, 1)
+    eval(LichScript.source(SCRIPT_PATH), binding, SCRIPT_PATH, 1)
     @output.join("\n")
   end
 

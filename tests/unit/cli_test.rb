@@ -1,0 +1,66 @@
+# frozen_string_literal: true
+
+require 'minitest/autorun'
+require 'open3'
+require 'rbconfig'
+
+# Runs the offline command-line tool against synthetic fixtures only.
+class CliTest < Minitest::Test
+  REPO = File.expand_path('../..', __dir__)
+  TOOL = File.join(REPO, 'tools', 'training_audit.rb')
+  FIXTURES = File.expand_path('../fixtures', __dir__)
+
+  def fixture(name) = File.join(FIXTURES, name)
+
+  def tool(*arguments)
+    output, error, status = Open3.capture3(RbConfig.ruby, TOOL, *arguments)
+    [output, error, status.success?]
+  end
+
+  def test_blocks_summarizes_a_log
+    output, _, ok = tool('blocks', '--log', fixture('block_log_synthetic.jsonl'))
+    assert ok
+    assert_includes output, '# Training block log'
+    assert_includes output, '- Empathy walk: 3 runs in a row with no measurable progress'
+    _, error, ok = tool('blocks')
+    refute ok
+    assert_includes error, 'blocks requires --log PATH'
+    _, error, ok = tool('blocks', '--log', fixture('no-such-file.jsonl'))
+    refute ok
+    assert_includes error, 'ERROR:'
+  end
+
+  def test_titles_reports_against_a_snapshot
+    output, _, ok = tool('titles', '--snapshot', fixture('snapshot_after.yaml'))
+    assert ok
+    assert_includes output, '## Title progress'
+    assert_includes output, '| **Lifeblade** | edged | | | | | **a skill requirement is not met** |'
+    assert_includes output, '| | | Empathy | 500 | 241 | 259 | not met |'
+    output, error, ok = tool('titles')
+    assert ok, 'no snapshot is allowed: every rank is then unknown'
+    assert_includes error, 'WARN: no snapshot supplied'
+    assert_includes output, '**ranks unknown**'
+  end
+
+  def test_plan_and_report_take_a_policy
+    arguments = ['--before', fixture('snapshot_before.yaml'), '--after', fixture('snapshot_after.yaml'),
+                 '--profile', fixture('profile_synthetic.yaml'), '--policy', fixture('policy_synthetic.yaml')]
+    plan, _, ok = tool('plan', *arguments)
+    assert ok
+    ['# Training plan', '## Skill classification', '## Training priorities', '## Armor policy', '## Title progress', '## Configuration findings'].each do |heading|
+      assert_includes plan, heading
+    end
+    assert_includes plan, '- **ERROR** Town: crossing-training never exits'
+    assert_includes plan, 'Chain Armor is learning: +0.0 ranks, learning state 3/34'
+    report, _, ok = tool('report', *arguments)
+    assert ok
+    assert_includes report, '## Progression between snapshots'
+    assert_includes report, '## Skill classification'
+    _, error, ok = tool('plan', '--profile', fixture('profile_synthetic.yaml'))
+    refute ok
+    assert_includes error, 'plan requires --policy PATH'
+    _, error, ok = tool('plan', '--policy', fixture('policy_synthetic.yaml'))
+    refute ok
+    assert_includes error, 'plan requires at least one --profile'
+  end
+end

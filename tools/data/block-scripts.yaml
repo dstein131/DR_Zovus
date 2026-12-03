@@ -1,0 +1,86 @@
+# Scripts a T2 training_list block may start, and what ends each one.
+#
+# Read from the installed DR-Scripts copies (files dated 2026-11-30) on
+# 2026-12-02. T2 waits for every script in a block to exit, so a script that
+# never exits hangs T2. `tools/training_audit.rb` warns about any block
+# script missing from this list.
+#
+# terminates: yes         - every path through the script ends by itself
+#             conditional - ends only while a condition holds (see ends_when);
+#                           give the block a `max=` limit
+#             no          - never exits; T2 must not start it
+# args:       patterns (anchored regular expressions) for the arguments the
+#             installed script accepts
+# stop_is_unsafe: stopping it from outside leaves the character somewhere
+#             risky, so `max=` must not be used
+schema_version: 1
+source: "Installed DR-Scripts copies dated 2026-11-30, read 2026-12-02"
+
+# The recording wrapper: `zovos-train <suffix> [max=<minutes>] <script> [args]`.
+wrapper: zovos-train
+
+scripts:
+  attunement:
+    terminates: "yes"
+    ends_when: "rooms=N rooms walked, or attunement_target_increment mindstates gained (base: 17); at most 5 PERCEIVE tries per room, 10 s apart on a health walk"
+    evidence: "attunement.lic train_skill and train_skill_in_room"
+    args: ['health', 'sigil', '\d+', 'rooms=\d+', 'reset']
+  athletics:
+    terminates: conditional
+    ends_when: "Athletics gains 15 mindstates or reaches 29/34. Above 450 ranks it runs climb_practice, which repeats `until done_training?` with no attempt limit: if the climb stops teaching, it never returns"
+    evidence: "athletics.lic crossing_athletics and climb_practice"
+    args: ['wy\w*', 'un\w*', 'xala\w*', 'stat\w*', 'cliff\w*', 'max', 'skip_magic', 'force_buff']
+  outdoorsmanship:
+    terminates: "yes"
+    ends_when: "the mindstate goal, or the same number of COLLECT attempts"
+    evidence: "outdoorsmanship.lic train_outdoorsmanship"
+    args: ['perception', 'skip_magic', '\d+', 'room=\d+', '\w+']
+  study-art:
+    terminates: "yes"
+    ends_when: "one pass of the art gallery (7 rooms, 34 works in base-art.yaml), or 30/34 in the chosen skill"
+    evidence: "study-art.lic study_art and study?"
+    args: ['appraisal', 'scholarship']
+  appraisal:
+    terminates: "yes"
+    ends_when: "one pass of appraisal_training (base: art, which runs study-art appraisal), or 30/34"
+    evidence: "appraisal.lic initialize"
+    args: ['nonspecific', 'count', 'focus', '\w+']
+  magic-training:
+    terminates: "yes"
+    ends_when: "the minutes given as the first argument (default 60), checked between casts, or every chosen skill above magic_exp_training_max_threshold; an injury sends it to safe-room and exits"
+    evidence: "magic-training.lic initialize and train_magics?"
+    args: ['\d+', '(Augmentation|Warding|Utility|Sorcery)(,(Augmentation|Warding|Utility|Sorcery))*']
+  locksmithing:
+    terminates: "yes"
+    ends_when: "Locksmithing reaches 34/34, a daily trainer's charges run out, or the box list is exhausted"
+    evidence: "locksmithing.lic lock_box_trainers and pick_box"
+    args: ['once']
+  first-aid:
+    terminates: "yes"
+    ends_when: "the compendium or textbook charts have been read once"
+    evidence: "first-aid.lic compendium_charts"
+    args: ['scholarship', 'both']
+  hunting-buddy:
+    terminates: "yes"
+    ends_when: "each hunting_info entry's :duration or stop_on skills (stop_on_high_threshold), bleeding, or a manual stop; then it returns to safe_room"
+    evidence: "hunting-buddy.lic main and hunt"
+    args: ['\w[\w-]*']
+    stop_is_unsafe: true
+  gosafe:
+    terminates: "yes"
+    ends_when: "arrival at safe_room"
+    evidence: "gosafe.lic"
+    args: []
+  # sell-loot and burgle are left out on purpose: their exit paths were not
+  # read, and both need separate approval (selling items; breaking and entering).
+  combat-trainer:
+    terminates: "no"
+    ends_when: "only when another script stops it; hunting-buddy owns it"
+    evidence: "combat-trainer.lic main loop"
+    args: ['\S+']
+    stop_is_unsafe: true
+  crossing-training:
+    terminates: "no"
+    ends_when: "never: its main loop idles once skills are capped"
+    evidence: "crossing-training.lic lines 75-90"
+    args: ['\S+']

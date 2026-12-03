@@ -7,6 +7,50 @@
   first block, gated by Small Blunt with a 25-minute cooldown, and the two
   art gallery blocks take turns on 50-minute cooldowns. Document the
   `performance` song search that floods `play`/`stop play`.
+- Fix `zovos-train.lic`, `zovos-guardian.lic` and `zovos-titles.lic` failing
+  at start with "embedded document meets end of file": a bare `Usage:` line
+  in the header comment is a script label to Lich, which cut each file
+  there. The script tests now load files the way Lich does and refuse such
+  a line.
+- Audit T2 training against the installed scripts and the 2026-12-01
+  `EXP ALL` (see `docs/training-coverage-audit.md`). Findings: the
+  `athletics` block is not certain to end above 450 ranks; nothing skips a
+  block that never teaches; the weapon block has no cooldown; lachmates no
+  longer teach defenses; four armor types are worn; every weapon rank the
+  five Empath titles ask for is already met.
+- Add `zovos-train.lic`: T2 starts it in place of a block's script. It
+  records rank, percent and learning state before and after, limits the
+  block's time (`max=`), skips a block for 30 minutes after three runs with
+  no measurable progress, does not start while the character is bleeding,
+  stunned, dead or under `health_threshold`, and then asks T2 to shut down.
+  It sends no game commands. Sixteen unit tests.
+- Add `zovos-guardian.lic`: runs beside a hunt and warns when Guardian
+  Spirit is up with no warrior in the room, when it keeps dropping, or when
+  another player is present. It only reports. Eight unit tests.
+- Change `Zovos-t2.yaml`: every block through `zovos-train` with time
+  limits on the town blocks, `priority_defense: Parry Ability`,
+  `priority_weapons` for Staves and Small Blunt, Guardian Spirit's
+  aggressive order set in the hunt file with `command:`, and a Locksmithing
+  block that is switched off. Weapons, gear, zone, spells and
+  `health_threshold` are unchanged; a test fails if they drift. Installed by
+  hand on 2026-12-02 with `zovos-train.lic` and `zovos-guardian.lic`, after
+  a backup; not yet run in game.
+- Stage in `profiles/proposed/Zovos-setup.yaml` the removal of Guardian
+  Spirit's aggressive order from the shared file. Not deployed: that file is
+  managed by `deploy.ps1`.
+- Add `profiles/policy/Zovos-training.yaml` (goals) and three
+  `training_audit.rb` commands: `plan` (six-way skill classification,
+  priorities, armor and weapon checks, schedule findings), `titles`
+  (requirements from the Elanthipedia title pages against current ranks) and
+  `blocks` (what each recorded block taught). The schedule checks report
+  scripts that never exit, missing cooldowns, a hunt `start` above
+  hunting-buddy's stop threshold and unsafe Guardian Spirit settings.
+- The trainer map now counts Arcana and Life Magic as trained indirectly by
+  cambrinth charging and spell casts, and knows the `locksmithing`,
+  `first-aid` and `burgle` scripts.
+- Add `docs/live-validation.md`: the attended steps that have not been run.
+- Correct the earlier audit: a controlled T2 shutdown does not leave the
+  character in the hunting area; hunting-buddy returns to the safe room.
 - Add `zovos-titles.lic`: scans `TITLE PRE LIST` for every category, keeps
   the result in Lich's per-character variables, and searches or chooses a
   title by name. Upstream `titlecheck.lic` lists one category at a time and

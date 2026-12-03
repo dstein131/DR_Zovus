@@ -12,11 +12,30 @@ module TrainingAudit
   MODES = %w[direct indirect].freeze
   CONFIDENCE = %w[confirmed inferred unverified].freeze
   UNKNOWN = 'unknown'
+  # scripts/custom/zovos-train.lic: `zovos-train <suffix> [max=<minutes>] <script> [args]`.
+  WRAPPER = 'zovos-train'
 
   class Error < StandardError; end
 
   def self.load_yaml(path)
     Psych.safe_load(File.read(path, encoding: 'UTF-8'), permitted_classes: [Date, Time, Symbol, Regexp], aliases: true)
+  end
+
+  # One entry of a training_list block's `scripts`, with the wrapper removed.
+  BlockCommand = Struct.new(:raw, :wrapped, :suffix, :max_minutes, :words, keyword_init: true) do
+    def script = words.first
+    def args = words.drop(1)
+  end
+
+  def self.block_command(raw)
+    words = raw.to_s.split
+    return BlockCommand.new(raw: raw.to_s, wrapped: false, words: words) unless words.first == WRAPPER
+
+    inner = words.drop(1)
+    suffix = inner.shift
+    limit = /\Amax=(\d+)\z/.match(inner.first.to_s)
+    inner.shift if limit
+    BlockCommand.new(raw: raw.to_s, wrapped: true, suffix: suffix, max_minutes: limit && limit[1].to_i, words: inner)
   end
 
   Skill = Struct.new(:name, :ranks, :percent, :mindstate, :label, keyword_init: true) do
@@ -154,40 +173,47 @@ module TrainingAudit
   # Top-level merge of profile files in load order (later wins), mirroring
   # Lich's top-level replacement. base.yaml is only included when passed.
   class Profile
-    attr_reader :settings, :paths, :base_supplied
+    attr_reader :settings, :paths, :base_supplied, :sources
 
     def self.load(paths, base: nil)
       files = ([base] + Array(paths)).compact
+      sources = {}
       merged = files.each_with_object({}) do |path, acc|
         data = TrainingAudit.load_yaml(path) || {}
         raise Error, "#{path}: profile must be a mapping" unless data.is_a?(Hash)
 
+        data.each_key { |key| sources[key] = File.basename(path) }
         acc.merge!(data)
       end
-      new(merged, paths: files, base_supplied: !base.nil?)
+      new(merged, paths: files, base_supplied: !base.nil?, sources: sources)
     end
 
-    def initialize(settings, paths: [], base_supplied: false)
+    def initialize(settings, paths: [], base_supplied: false, sources: {})
       @settings = settings
       @paths = paths
       @base_supplied = base_supplied
+      @sources = sources
     end
 
     def [](name) = @settings[name]
+    def key?(name) = @settings.key?(name)
+    # File that supplied a top-level key (the last one to set it), or nil.
+    def source_of(name) = @sources[name]
     def training_list = @settings['training_list'].is_a?(Array) ? @settings['training_list'] : []
     def weapon_training = @settings['weapon_training'].is_a?(Hash) ? @settings['weapon_training'] : {}
     def crossing_training = Array(@settings['crossing_training'])
     def hunting_info = Array(@settings['hunting_info'])
+    def commands(block) = Array(block['scripts']).map { |s| TrainingAudit.block_command(s) }
 
     def blocks_for(script)
-      training_list.select { |b| Array(b['scripts']).any? { |s| s.to_s.split.first == script } }
+      training_list.select { |b| commands(b).any? { |c| c.script == script } }
     end
 
     # True when a training_list block starts a command beginning with these
     # words, e.g. "attunement health" matches "attunement health rooms=10".
     def block_runs?(command)
       wanted = command.split
-      training_list.any? { |b| Array(b['scripts']).any? { |s| s.to_s.split.first(wanted.size) == wanted } }
+      training_list.any? { |b| commands(b).any? { |c| c.words.first(wanted.size) == wanted } }
     end
 
     # Weapon skills combat-trainer will rotate: a named weapon, or Brawling with
@@ -207,6 +233,9 @@ module TrainingAudit
       when 'crossing_training' then crossing_training.include?(skill)
       when 'hunting_info' then !hunting_info.empty?
       when /\Ablock:(.+)\z/ then block_runs?(Regexp.last_match(1))
+      when /\Aany:(\w+)\z/
+        section = @settings[Regexp.last_match(1)]
+        section.respond_to?(:empty?) && !section.empty?
       when /\A(\w+)\.(.+)\z/
         section = @settings[Regexp.last_match(1)]
         return false unless section.is_a?(Hash) && section.key?(Regexp.last_match(2))
@@ -242,7 +271,7 @@ module TrainingAudit
       blocks.each_with_index do |block, index|
         name = block['name'] || "block #{index + 1}"
         skills = Array(block['skill']).map(&:to_s)
-        scripts = Array(block['scripts']).map { |s| s.to_s.split.first }
+        scripts = @profile.commands(block).filter_map(&:script)
         start = block['start']
         if !start.is_a?(Integer) || !start.between?(0, MINDSTATE_MAX)
           list << finding('error', "#{name}: start must be an integer 0..#{MINDSTATE_MAX}, got #{start.inspect}")
@@ -482,19 +511,28 @@ module TrainingAudit
 
   # Markdown report assembly.
   class Report
-    def initialize(snapshot: nil, profile:, trainer_map:, comparison: nil, tdp_model: nil, generated_at: Time.now.utc)
+    def initialize(snapshot: nil, profile:, trainer_map:, comparison: nil, tdp_model: nil, generated_at: Time.now.utc,
+                   catalog: nil, policy: nil, title_data: nil)
       @snapshot = snapshot || comparison&.after
       @profile = profile
       @map = trainer_map
       @comparison = comparison
       @tdp = tdp_model
       @generated_at = generated_at
+      @catalog = catalog
+      @policy = policy
+      @title_data = title_data
     end
 
     def to_markdown
       sections = [header, coverage_section, config_section]
       sections << progression_section if @comparison
-      sections << tdp_section << unknown_section
+      sections << tdp_section
+      if @policy
+        sections.concat(PlanReport.new(policy: @policy, snapshot: @snapshot, profile: @profile, trainer_map: @map, tdp_model: @tdp,
+                                       comparison: @comparison, title_data: @title_data).sections)
+      end
+      sections << unknown_section
       "#{sections.join("\n\n")}\n"
     end
 
@@ -528,6 +566,8 @@ module TrainingAudit
 
     def config_section
       findings = ConfigAudit.new(@profile, @map).findings
+      findings += ScheduleAudit.new(@profile, @catalog, guild: @policy&.guild).findings if @catalog
+      findings = findings.sort_by { |f| ConfigAudit::SEVERITIES.index(f.severity) }
       lines = ['## Configuration findings', '']
       lines << '- No structural findings.' if findings.empty?
       findings.each { |f| lines << "- **#{f.severity.upcase}** #{f.message}" }
@@ -599,3 +639,7 @@ module TrainingAudit
     def fmt(value) = value.nil? ? UNKNOWN : value
   end
 end
+
+require_relative 'training_audit/schedule'
+require_relative 'training_audit/block_log'
+require_relative 'training_audit/policy'

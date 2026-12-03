@@ -1,0 +1,77 @@
+# Title requirements used by `tools/training_audit.rb titles`.
+#
+# Source: the Elanthipedia Title pages named below, read 2026-12-02. Each page
+# lists its requirements with the TitleReq template; the entries here copy
+# them without rounding. The five titles were added by GM Cordulia on
+# 2023-12-05 (Post: Tuesday Tidings 198 - New Empath Titles).
+#
+# The game's own TITLE command is the authority. `;zovos-titles find <name>`
+# shows whether a title is already on offer; record that in the policy file.
+#
+# Requirement types:
+#   skill  - ranks in one named skill
+#   group  - ranks in the highest skill of a group (see `groups`)
+#   stat   - an attribute value (not in EXP ALL; unknown unless supplied)
+#   other  - anything the tool cannot check; always reported as unverified
+schema_version: 1
+source: "https://elanthipedia.play.net/Title:<name> (read 2026-12-02)"
+
+# Which skills a group covers. `verified: false` means the membership follows
+# the skill names and the wiki wording ("highest Edged Weapons"), not a game
+# statement of which skills the title system counts.
+groups:
+  edged:
+    skills: [Small Edged, Large Edged, Twohanded Edged]
+    verified: false
+  blunt:
+    skills: [Small Blunt, Large Blunt, Twohanded Blunt]
+    verified: false
+  weapon:
+    skills: [Small Edged, Large Edged, Twohanded Edged, Small Blunt, Large Blunt, Twohanded Blunt, Staves,
+             Polearms, Bow, Crossbow, Slings, Light Thrown, Heavy Thrown, Brawling]
+    verified: false
+  worn_armor:
+    skills: [Light Armor, Chain Armor, Brigandine, Plate Armor]
+    verified: false
+  defense:
+    skills: [Evasion, Parry Ability, Shield Usage]
+    verified: false
+
+titles:
+  Lifeblade:
+    category: Empath
+    weapon_category: edged
+    requirements:
+      - { type: skill, skill: Empathy, ranks: 500 }
+      - { type: group, group: edged, ranks: 300 }
+      - { type: stat, stat: Agility, value: 50 }
+  "Asketi's Fang":
+    category: Empath
+    weapon_category: edged
+    requirements:
+      - { type: skill, skill: Targeted Magic, ranks: 500 }
+      - { type: group, group: edged, ranks: 400 }
+      - { type: other, text: "Last favor must be from Asketi" }
+  Exsanguinator:
+    category: Empath
+    weapon_category: edged
+    requirements:
+      - { type: skill, skill: Debilitation, ranks: 500 }
+      - { type: group, group: edged, ranks: 400 }
+      - { type: stat, stat: Agility, value: 50 }
+  "Hodierna's Hoof":
+    category: Empath
+    weapon_category: blunt
+    requirements:
+      - { type: group, group: blunt, ranks: 500 }
+      - { type: other, text: "Last favor must be from Hodierna" }
+  Warrior Empath:
+    category: Empath
+    weapon_category: any weapon
+    requirements:
+      - { type: skill, skill: Targeted Magic, ranks: 500 }
+      - { type: group, group: defense, ranks: 500 }
+      - { type: group, group: worn_armor, ranks: 400, note: "highest armor skill among pieces actually worn" }
+      - { type: group, group: weapon, ranks: 400 }
+      - { type: stat, stat: Reflex, value: 50 }
+      - { type: stat, stat: Strength, value: 45 }

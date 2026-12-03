@@ -1,8 +1,10 @@
 # Training plan
 
 See the [training coverage audit](training-coverage-audit.md) for the
-2026-12-01 skill matrix, T2 findings, TDP model and roadmap; this page keeps
-the operating rules and the current hunt notes.
+2026-12-02 skill matrix, T2 findings, TDP model and roadmap, and the
+[live-validation checklist](live-validation.md) for what has not been seen
+in game; this page keeps the operating rules, the current priorities and
+the hunt notes.
 
 This is a plan for **attended**, operator-selected sessions. `Zovos-setup.yaml` holds only the shared cambrinth and healing spell sets; the hunt settings live in the `t2` suffix profile. See the [upstream capability matrix](upstream-reference.md#capability-matrix) and [Combat Empath rules](combat-empath.md).
 
@@ -35,7 +37,108 @@ Treat options in this order: (1) stop if safety or state is uncertain; (2) selec
 
 Begin with manual selection. Revisit `t2` only after at least two individually proven activities need start thresholds and safe transitions; audit `training_list`, the startup and shutdown hooks, and child ownership first. `training-manager` already joins town and hunt routines but can broaden side effects. Do not add a competing scheduler unless a specific requirement remains unmet by upstream configuration.
 
+## Zovos: priorities (2026-12-02)
+
+From the 17:12Z ranks of 2026-12-01, the [policy file](../profiles/policy/Zovos-training.yaml)
+and `ruby tools/training_audit.rb plan`. The reasoning and sources are in the
+[coverage audit](training-coverage-audit.md). A low rank alone does not
+raise a skill; the order follows the goals.
+
+**Emphasize now**
+
+1. **Empathy** (841). The only requirement for circle 141; circlecheck's
+   table says 847. It is the first T2 block. Whether the perceive-health
+   walk teaches at this rank has not been measured.
+2. **Parry Ability** (559). The lowest defense and one of the two skills
+   counted for Weapon TDPs. `priority_defense: Parry Ability` is set. It
+   will not help while the creatures are too low to teach it.
+3. **Chain Armor** (604). The preferred armor. It learned more than the
+   other armor skills (+0.40 in 3.67 h) and needs 6 ranks to pass Light
+   Armor and count for Armor TDPs.
+4. **Staves** (495) and **Small Blunt** (530), the two primary weapons.
+
+**Cheapest TDP gains** (the lowest counted skill in each pool): Light Armor,
+Warding, Stealth (no trainer), Engineering (work orders, manual).
+
+**Maintenance**: the other thirteen weapons, masteries, the remaining
+magic, lore and survival skills that are scheduled.
+
+**On hold**: Skinning, Forging, Outfitting, Alchemy, Enchanting (not worth
+it now); Thievery, Sorcery (manual).
+
+### Two primary weapons
+
+Staves stays the signature weapon by choice. The second is **Small Blunt**,
+not Twohanded Blunt:
+
+| Candidate | Rank | Counts for Weapon TDPs | Notes |
+| --- | --- | --- | --- |
+| Small Blunt | 530 | yes | Highest weapon. One-handed, so parry and shield both stay in use. Already past the 500 blunt ranks Hodierna's Hoof asks for. |
+| Small Edged | 519 | no | Already past the 400 edged ranks of every edged title. |
+| Staves | 495 | no | Signature. |
+| Twohanded Edged | 495 | no | — |
+| Twohanded Blunt | 494 | no | The earlier preference; nothing in ranks, TDPs or titles favors it. |
+| Large Edged | 494 | no | — |
+
+All six learned at about the same rate on lachmates (+0.43 to +0.53 ranks
+in 3.67 h), so efficiency does not separate them. Lachmates list a 550
+ceiling, which Small Blunt will reach first.
+
+The broad rotation is kept. `priority_weapons: [Staves, Small Blunt]` is
+set; in the installed combat-trainer it only decides which of several
+weapons at the same learning state goes first. Giving the primaries more
+time would take a second hunt profile that trains only those two.
+
+### Titles
+
+Every weapon rank the five titles ask for is already met, so no weapon
+choice can lose them. Stats and favors are not in `EXP ALL`.
+
+| Title | Weapon category | Skill requirements (Elanthipedia, 2026-12-02) | Current | Remaining | Other prerequisites | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| Lifeblade | edged | Empathy 500; highest edged 300 | 841; 519 | 0; 0 | Agility 50 | ranks met; Agility not recorded |
+| Asketi's Fang | edged | Targeted Magic 500; highest edged 400 | 660; 519 | 0; 0 | last favor from Asketi | ranks met; favor not recorded |
+| Exsanguinator | edged | Debilitation 500; highest edged 400 | 642; 519 | 0; 0 | Agility 50 | ranks met; Agility not recorded |
+| Hodierna's Hoof | blunt | highest blunt 500 | 530 | 0 | last favor from Hodierna | ranks met; favor not recorded |
+| Warrior Empath | any weapon | Targeted Magic 500; highest defense 500; highest worn armor 400; highest weapon 400 | 660; 670; 609; 530 | 0 | Reflex 50, Strength 45 | ranks met; stats not recorded |
+
+Which skills the game counts as "edged" and "blunt" is taken from the skill
+names. `ruby tools/training_audit.rb titles` prints this table from a
+snapshot; `,zovos-titles find <name>` shows whether the game already offers
+a title.
+
+### Armor
+
+Chain first, one secondary. By rank the secondary is Light Armor (609),
+which is also the lowest armor skill counted for TDPs. Four armor types are
+worn today; Elanthipedia's Armor page says every extra type adds maneuvering
+hindrance, which lowers all defenses and Evasion most. The target is two
+types: chain where most hits land, light for the rest.
+
+Nothing is changed yet, because the type and coverage of each worn piece
+are not confirmed (`APPRAISE`) and no replacement pieces are known. The
+`standard` gear set stays as it is, so the current armor can always be put
+back. combat-trainer's `cycle_armors` can swap owned pieces during a hunt if
+a second set is wanted later.
+
+### Defenses
+
+Evasion 670, Shield 613 and Parry 559 gained 0.01, 0.25 and 0.37 ranks in
+3.67 h on lachmates, whose listed range ends at 550. The stance is not the
+cause: combat-trainer already gives 100% to the defense that is learning
+least. What is needed is a creature that teaches. Ashu hhinvi (constructs,
+500–700) would cover Parry and Shield but, by an Elanthipedia note, not
+Evasion at 670. Changing zone needs approval and a watched trial.
+
 ## Zovos: T2 rotation draft
+
+Since 2026-12-02 every block runs through `zovos-train` (recorded,
+time-limited, backed off when it teaches nothing), Parry and the two primary
+weapons get priority, and the hunt file sets Guardian Spirit's order itself.
+That version is installed but has not run in game; see the
+[audit](training-coverage-audit.md#8-recommended-configuration-changes) and
+the [live-validation checklist](live-validation.md). The rest of this
+section predates that change and describes the blocks themselves.
 
 [`Zovos-t2.yaml`](../profiles/Zovos-t2.yaml) is an opt-in, repository-only
 profile. T2 selects a weapon or town block by learning state. `hunting-buddy`
@@ -56,7 +159,7 @@ The weapon block is enabled at `start: 32` with a 30-minute hunt of
 standard gigantic lachmates (`gigantic_lachmate`, construct mode,
 `stop_on` all 15 weapons, `health_threshold: 60`). It is the first block,
 gated by Small Blunt with a 25-minute `exp_timers` cooldown, so each hunt is
-followed by a town window. Eight town blocks follow at `start: 20`
+followed by a town window. Nine town blocks follow at `start: 20`
 (Empathy 25) with cooldowns of 10–50 minutes. A first attempt on 2026-12-01
 put the town blocks ahead of the hunt; in the next 7-hour session T2 ran 74
 town blocks and no hunt. The route from Crossing

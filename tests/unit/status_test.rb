@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'minitest/autorun'
+require_relative '../support/lich_script'
 
 Script = Struct.new(:vars) unless defined?(Script)
 def Script.current = @current ||= new([])
@@ -37,7 +38,7 @@ class StatusTest < Minitest::Test
   def sleep(*) = flunk('Should never wait')
 
   def run_script
-    eval(File.read(SCRIPT_PATH), binding, SCRIPT_PATH, 1)
+    eval(LichScript.source(SCRIPT_PATH), binding, SCRIPT_PATH, 1)
     @output.join("\n")
   end
 
