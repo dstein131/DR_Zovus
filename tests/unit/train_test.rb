@@ -8,6 +8,7 @@ require 'fileutils'
 
 # Offline: Lich, T2 and the child scripts are stand-ins. Nothing connects to a game.
 DATA_DIR = Dir.mktmpdir('zovos-train-test')
+SCRIPT_DIR = File.expand_path('../../scripts', __dir__)
 Minitest.after_run { FileUtils.remove_entry(DATA_DIR) }
 
 class Script
@@ -25,12 +26,44 @@ UserVars = Struct.new(:zovos_train, :t2_timers).new(nil, nil)
 DRSkill = Struct.new(:list).new([])
 DRStats = Struct.new(:health).new(100)
 DRC = Struct.new(:right_hand).new(nil)
+DRRoom = Struct.new(:npcs).new([])
+Room = Struct.new(:current).new(Struct.new(:id).new(851))
+$ENC_MAP = { 'None' => 0, 'Light Burden' => 1, 'Somewhat Burdened' => 2 }.freeze
+
+class Flags
+  class << self
+    def add(key, _pattern) = (@flags ||= {})[key] = false
+    def [](key) = @flags[key]
+    def []=(key, value)
+      @flags[key] = value
+    end
+    def delete(key) = @flags.delete(key)
+  end
+end
+
+module Lich
+  class Util
+    class << self
+      attr_accessor :burdens
+
+      def capture_command(command, _pattern, **)
+        raise "Unexpected command: #{command}" unless command == 'encumbrance'
+
+        burden = burdens.shift
+        Struct.new(:complete?, :lines).new(!burden.nil?, ["Encumbrance : #{burden}"])
+      end
+    end
+  end
+end
+
+def DRC.strip_xml(lines) = lines
 
 class TrainTest < Minitest::Test
   SCRIPT_PATH = File.expand_path('../../scripts/custom/zovos-train.lic', __dir__)
   LOG_PATH = File.join(DATA_DIR, 'zovos-train-Testname.jsonl')
   Skill = Struct.new(:name, :rank, :percent, :exp)
-  Settings = Struct.new(:training_list, :exp_timers, :health_threshold, :hunting_info, :stop_on_high_threshold, keyword_init: true)
+  Settings = Struct.new(:training_list, :exp_timers, :health_threshold, :hunting_info, :stop_on_high_threshold,
+                        :loot_maintenance, :safe_room, keyword_init: true)
   FakeT2 = Struct.new(:shutdowns) do
     def shutdown = self.shutdowns += 1
   end
@@ -80,6 +113,10 @@ class TrainTest < Minitest::Test
   def dead? = @dead
   def stunned? = @stunned
   def bleeding? = @bleeding
+  def standing? = true
+  def checkrt = 0
+  def checkhidden = false
+  def checkinvisible = false
   def before_dying(&block) = @dying << block
   def stop_script(name) = (@stopped << name; Script.running.delete(name))
 
@@ -135,6 +172,60 @@ class TrainTest < Minitest::Test
 
   def run_line(line) = run_script(line.delete_prefix('zovos-train '))
   def walk = run_line(WALK)
+
+  def enable_loot_guard(*burdens)
+    Lich::Util.burdens = burdens
+    @settings.safe_room = 851
+    @settings.loot_maintenance = { 'enabled' => true, 'pause_at_encumbrance' => 1, 'box_thresholds' => [10, 15, 20] }
+  end
+
+  def test_hunt_starts_unburdened_but_returns_to_manual_maintenance_at_light_burden
+    enable_loot_guard('None', 'Light Burden')
+    child_ends_after(1, 'hunting-buddy')
+    record = run_line(HUNT)
+    assert_equal [['hunting-buddy', ['t2']]], @started
+    assert_equal 'maintenance_due', record['result']
+    assert_equal({ 'before' => ['None', nil], 'after' => ['Light Burden', nil] }, record['loot'])
+    assert_equal 1, $T2.shutdowns
+  end
+
+  def test_hunt_guard_prevents_travel_when_starting_burdened_or_the_reply_is_missing
+    [[['Light Burden'], 'Light Burden'], [[], 'response incomplete']].each do |burdens, reason|
+      setup
+      enable_loot_guard(*burdens)
+      record = run_line(HUNT)
+      assert_equal 'blocked_maintenance', record['result']
+      assert_includes record['stop_reason'], reason
+      assert_empty @started
+      assert_equal 1, $T2.shutdowns
+    end
+  end
+
+  def test_full_pouch_requests_orderly_hunt_stop_without_killing_the_trainer
+    enable_loot_guard('None', 'None')
+    hunt = Struct.new(:stop_count, :hunt_stop_reason) { def stop_hunting = self.stop_count += 1 }.new(0, :manual_stop)
+    child_ends_after(3, 'hunting-buddy')
+    original_tick = @tick
+    @tick = lambda do
+      $HUNTING_BUDDY = hunt
+      Flags['zovos-loot-pouch-full'] = true
+      original_tick.call
+    end
+    record = run_line(HUNT)
+    assert_equal 'maintenance_due', record['result']
+    assert_equal 1, hunt.stop_count
+    assert_equal 1, $T2.shutdowns
+    assert_empty @stopped
+  end
+
+  def test_upstream_encumbrance_stop_is_not_treated_as_a_normal_return
+    enable_loot_guard('None', 'None')
+    child_ends_after(1, 'hunting-buddy') { $HUNTING_BUDDY = Struct.new(:hunt_stop_reason).new(:encumbrance) }
+    record = run_line(HUNT)
+    assert_equal 'maintenance_due', record['result']
+    assert_includes record['stop_reason'], 'hunting-buddy stopped for encumbrance'
+    assert_equal 1, $T2.shutdowns
+  end
 
   # --- recording -------------------------------------------------------------
 

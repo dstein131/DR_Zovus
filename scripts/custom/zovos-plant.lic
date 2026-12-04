@@ -1,0 +1,53 @@
+=begin
+Report the community plant profile and stop conditions without sending commands.
+Use ;zovos-plant in the Crossing Empaths' Guild before each manual step.
+Never use stock plantheal in this room: it does not verify plant ownership.
+=end
+
+plant_preflight = lambda do
+  unless Script.current.vars.empty? && XMLData.game.to_s.start_with?('DR') && DRStats.empath?
+    respond('[zovos-plant] Use ;zovos-plant without arguments on a DragonRealms Empath.')
+    next
+  end
+
+  settings = get_settings('plant')
+  rooms = settings['plantheal_settings']
+  spell = settings.waggle_sets&.dig('plantheal', "Embrace of the Vela'Tohr")
+  unless rooms.is_a?(Hash) && rooms['plant_room'].is_a?(Integer) &&
+         rooms.values_at('healing_room', 'cast_room').all? { |room| room == rooms['plant_room'] } &&
+         rooms['hug_count'] == 1 && rooms['heal_past_ml'] == false &&
+         rooms['empathy_threshold'].is_a?(Integer) && (1..34).cover?(rooms['empathy_threshold']) &&
+         spell.is_a?(Hash) && spell['mana'] == 300 && rooms['ev_cast_mana'] == spell['mana']
+    respond('[zovos-plant] No verified same-room, one-transfer, 300-mana trial profile. Stop.')
+    next
+  end
+
+  rival = %w[t2 hunting-buddy combat-trainer go2 plantheal magic-training zovos-train zovos-stay buff healme healer].find { |name| Script.running?(name) }
+  empathy = DRSkill.list.find { |skill| skill.name == 'Empathy' }&.exp
+  reason = if rival
+             "Stop #{rival} before the plant trial."
+           elsif Room.current&.id != rooms['plant_room']
+             "Not in the community plant room (Lich #{rooms['plant_room']}). No travel attempted."
+           elsif dead? || stunned? || bleeding? || !standing? || DRStats.health != 100 ||
+                 XMLData.injuries.any? { |_part, injury| injury['wound'].to_i.positive? }
+             'Not at full health or not safe to start. Check HEALTH and heal first.'
+           elsif !empathy.is_a?(Integer) || empathy.negative? || empathy >= rooms['empathy_threshold']
+             "Empathy is unknown or at/above #{rooms['empathy_threshold']}/34. No transfer."
+           end
+  if reason
+    respond("[zovos-plant] #{reason}")
+    next
+  end
+
+  respond("[zovos-plant] Empathy #{empathy}/34. At most one manual TAP after confirming ownership, damage, no combat, and no active patient.")
+  if DRSpells.active_spells.key?("Embrace of the Vela'Tohr")
+    respond('[zovos-plant] EV is already reported active. Check location and duration yourself; do not recast or relocate it.')
+  end
+  unless spell['focus'].is_a?(String) && !spell['focus'].strip.empty?
+    respond('[zovos-plant] No compatible focus verified in the profile. Do not cast EV.')
+    next
+  end
+  respond('[zovos-plant] Before any EV cast, manually confirm zero current shock, exact focus, and no active plant to preserve. No commands were sent.')
+end
+
+plant_preflight.call

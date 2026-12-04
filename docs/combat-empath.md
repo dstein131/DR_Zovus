@@ -25,6 +25,11 @@ Pinned [`combat-trainer.lic`][ct] `is_offense_allowed?` returns true for non-Emp
 
 ## Guardian Spirit is a separate workflow
 
+The October 2026 announcement confirms Guardian Spirits can now be healed.
+See the [combat training review](empath-workflows.md#combat-training-review)
+for the upstream gap and manual prerequisites. Auto-healing the warrior is
+not enabled.
+
 [Guardian Spirit][guardian] is an advanced cyclic Utility spell with prerequisites, not an innate capability. Holding it consumes upkeep; complete insensitivity prevents a new cast, while partial shock can make casting harder. The guardian's effectiveness and TM experience depend on the Empath's TM, upkeep mana, and a creature that actually teaches TM. It is summoned passive by default; higher aggression can engage other entities in the room. Ordinary undead attacks can require a suitable blessed weapon. A guardian can despawn or drop a supplied weapon; do not hand it valuable gear or assume its disappearance is harmless.
 
 Verify known spell/feats, cyclic and channeling behavior, resource headroom, visible ownership and the summon response in a separately approved manual trial. Keep passive behavior as the initial baseline; distinguish behavior from combat stance. Do not auto-recast on ambiguous loss or send orders to an unidentified guardian. Check approved single-target selection, stop result and pet disposition before considering any controlled use. Generic `cast` / `buff` does not provide Guardian-specific lifecycle and cancellation guarantees.
@@ -59,6 +64,10 @@ Read from the installed scripts on 2026-12-02; the live steps are in the [checkl
 | Disconnect | Lich's scripts end with the connection. Nothing restarts. | After reconnecting, check `HEALTH`, the room and the hands before starting again. |
 
 A broad cleanup command is deliberately absent. Each script stops only what it started, so a script the operator started by hand is never touched; `zovos-train` will not even start beside a running copy of its script or a running `go2`.
+
+The T2 loot guard requests the same orderly stop for a full pouch or a
+confirmed encumbrance stop. After returning, use the [attended maintenance
+guide](loot-maintenance.md); no sales, bank trips, or restart run from combat.
 
 ## Shock, healing, and stop conditions
 

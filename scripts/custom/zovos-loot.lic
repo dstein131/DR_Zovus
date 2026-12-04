@@ -1,0 +1,77 @@
+=begin
+Attended loot maintenance report or one exact personal bank deposit.
+  ;zovos-loot
+  ;zovos-loot deposit <positive amount> <platinum|gold|silver|bronze|copper>
+No movement, withdrawals, exchange, debt payment, sales, or item handling.
+=end
+
+require File.join(SCRIPT_DIR, 'custom', 'zovos-loot.rb')
+
+maintenance = lambda do
+  log = ->(message) { respond("[zovos-loot] #{message}") }
+  args = Script.current.vars[0].to_s.split
+  deposit = args.size == 3 && args[0] == 'deposit' && args[1].match?(/\A[1-9]\d{0,8}\z/) &&
+            DRCM::DENOMINATION_VALUES.key?(args[2])
+  unless args.empty? || deposit
+    log.call('Use ;zovos-loot or ;zovos-loot deposit <positive amount> <full coin denomination>.')
+    next
+  end
+
+  settings = get_settings(['t2'])
+  config = settings.loot_maintenance
+  unless config.is_a?(Hash) && XMLData.game.to_s.start_with?('DR')
+    log.call('No DragonRealms loot maintenance profile. Stopped.')
+    next
+  end
+
+  rivals = %w[t2 training-manager zovos-train hunting-buddy combat-trainer go2 bescort locksmithing pick sell-loot restock
+              plantheal zovos-stay magic-training buff healme healer]
+  room = Room.current&.id
+  check = lambda do
+    busy = rivals.find { |name| Script.running?(name) }
+    raise ZovosLoot::Unverified, "Stop #{busy} before maintenance." if busy
+    unless room && Room.current&.id == room && DRRoom.npcs.empty? && standing? && !dead? && !stunned? &&
+           !bleeding? && !webbed? && !checkhidden && !checkinvisible && checkrt.zero? &&
+           DRStats.health == 100 && XMLData.injuries.none? { |_part, injury| injury['wound'].to_i.positive? }
+      raise ZovosLoot::Unverified, 'Room or condition is unsafe or unconfirmed; stop and check HEALTH.'
+    end
+  end
+
+  begin
+    check.call
+    if deposit
+      town = get_data('town')
+      bank = ZovosLoot::BANKS.find do |name, currency|
+        data = town[name]
+        data && data['currency'] == currency && data.dig('deposit', 'id') == room
+      end
+      raise ZovosLoot::Unverified, 'Use a verified personal teller in Crossing, Riverhaven, or Shard. No travel attempted.' unless bank
+
+      currency = bank.last
+    end
+
+    snapshot = ZovosLoot.snapshot(config)
+    check.call
+    before = ZovosLoot.wealth
+    log.call("Before: #{ZovosLoot.summary(snapshot)}; #{ZovosLoot.money_summary(before)}.")
+    if deposit
+      after = ZovosLoot.deposit(currency, ZovosLoot.reserve(config, currency), before, args[1].to_i, args[2], &check)
+      log.call("Verified deposit of #{args[1]} #{args[2]} #{currency}; #{ZovosLoot.money_summary(after)}.")
+      check.call
+      snapshot = ZovosLoot.snapshot(config)
+      log.call("After: #{ZovosLoot.summary(snapshot)}. Combat did not resume.")
+    else
+      review = before.map do |name, amount|
+        extra = amount - ZovosLoot.reserve(config, name)
+        "#{name}: #{extra.abs} copper #{extra.negative? ? 'below' : 'above'} reserve"
+      end
+      log.call("Cash review: #{review.join(', ')}. No deposits or exchange made.")
+    end
+    reason = ZovosLoot.maintenance_reason(config, snapshot)
+    log.call(reason ? "Maintenance needed: #{reason}." : 'No configured burden/backlog threshold reached.')
+  rescue ZovosLoot::Unverified => e
+    log.call("Stopped: #{e.message} No automatic retry or restart.")
+  end
+end
+
+maintenance.call

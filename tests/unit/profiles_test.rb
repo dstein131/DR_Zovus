@@ -67,8 +67,27 @@ class ProfilesTest < Minitest::Test
       refute_equal false, effective['stop_hunting_if_bleeding']
       refute_equal true, effective['permashocked']
     end
-    refute t2['loot_bodies']
+    assert_equal false, profile('t2', 'def')['loot_bodies']
     assert_empty t2['t2_after_shutdown']
+  end
+
+  def test_both_lachmate_legs_loot_treasure_without_boxes_or_automatic_sales
+    expected = [true, 'treasure', 0, false, true]
+    keys = %w[loot_bodies custom_loot_type box_loot_limit tie_gem_pouches sell_loot_skip_bank]
+    [t2, profile('t2', 'sig')].each do |effective|
+      assert_equal expected, keys.map { |key| effective[key] }
+      assert_equal false, effective['skinning']['skin']
+    end
+    t2.hunting_info.each { |hunt| assert_empty Array(hunt['after']) }
+    assert_equal [2, 2], t2.hunting_info.map { |hunt| hunt['stop_on_encumbrance'] }
+    refute t2.hunting_info.any? { |hunt| hunt['boxes'] }, 'the backlog guard must not turn either leg into a box-only hunt'
+  end
+
+  def test_attended_sales_use_the_shared_pouch_and_personal_bank
+    setup = settings('setup')
+    assert_equal ['gem', 'pouch', true, false], setup.values_at('gem_pouch_adjective', 'gem_pouch_noun', 'sell_loot_pouch', 'sell_loot_bundle')
+    assert_equal [false, false, true, '3 silver'], setup.values_at('sell_loot_skip_bank', 'bankbot_enabled', 'sell_loot_skip_exchange', 'sell_loot_money_on_hand')
+    assert_nil setup['spare_gem_pouch_container'], 'sell-loot must not restock pouches automatically'
   end
 
   def test_training_blocks_are_valid_and_town_blocks_are_bounded

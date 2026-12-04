@@ -2,7 +2,7 @@
 Train magic and Performance without leaving the room.
 
 How to use:
-  ;zovos-stay [minutes]     default 30, at most 240
+  ;zovos-stay [minutes] [guild|magic]     default 30, at most 240
 
 For when the character has to stay where it is. In the room it was started
 in, it casts the out-of-combat training spells (training_spells in
@@ -14,6 +14,7 @@ is learning well too it waits.
 It never changes rooms or starts go2 or safe-room. It stops for injury,
 creatures, competing trainers, unknown state, or a room change. A prepared
 spell not started by this script is left alone. Stop with ;kill zovos-stay.
+Guild and magic modes require their profile's room and allow one cast per start.
 
 Casting uses the same DRCA helpers and settings as magic-training. Each cast
 has a time limit and checks the room and safety again before casting.
@@ -29,7 +30,7 @@ stay = lambda do
   max_minutes = 240
   wait_seconds = 5
   performance_goal = 28   # start playing below this learning state
-  rivals = %w[t2 hunting-buddy combat-trainer magic-training go2 zovos-train]
+  rivals = %w[t2 hunting-buddy combat-trainer magic-training go2 zovos-train plantheal healme healer]
 
   unless defined?(Script) && defined?(XMLData) && defined?(DRSkill) && defined?(DRStats) && defined?(DRCA) && defined?(DRRoom) && defined?(Room)
     log.call('WARN', 'DragonRealms Lich 5 APIs are unavailable.')
@@ -40,12 +41,14 @@ stay = lambda do
     next
   end
   argument = Script.current.vars.empty? ? '' : Script.current.vars[0].to_s.strip
-  minutes = argument.empty? ? default_minutes : argument[/\A[1-9]\d*\z/]&.to_i
-  unless minutes && minutes <= max_minutes
-    log.call('WARN', "Usage: ;zovos-stay [minutes] (1 to #{max_minutes}, default #{default_minutes})")
+  selection = /\A(?:(\d+)(?:\s+|\z))?(guild|magic)?\z/.match(argument)
+  minutes = selection && (selection[1]&.to_i || default_minutes)
+  unless minutes && (1..max_minutes).cover?(minutes)
+    log.call('WARN', "Usage: ;zovos-stay [minutes] (1 to #{max_minutes}, default #{default_minutes}); optional last argument: guild or magic")
     next
   end
-  settings = get_settings
+  mode = selection[2]
+  settings = mode ? get_settings(mode) : get_settings
   spells = settings.training_spells
   unless spells.is_a?(Hash) && !spells.empty? &&
          spells.all? { |skill, data| %w[Augmentation Warding Utility].include?(skill) && data.is_a?(Hash) &&
@@ -61,6 +64,10 @@ stay = lambda do
   home = room.call
   unless home
     log.call('WARN', 'Current room is unknown; not starting.')
+    next
+  end
+  if mode && (!settings.magic_training_room.is_a?(Integer) || settings.magic_training_room != home)
+    log.call('WARN', "Not in the #{mode} profile's training room; not starting or travelling.")
     next
   end
   safety = lambda do
@@ -93,7 +100,11 @@ stay = lambda do
       put('release spell')
     end
   end
-  log.call('INFO', "Training #{spells.keys.join(', ')} here for #{minutes} minutes. This script does not move the character.")
+  if mode
+    log.call('INFO', "One supervised #{mode} cast at most. This script does not move the character.")
+  else
+    log.call('INFO', "Training #{spells.keys.join(', ')} here for #{minutes} minutes. This script does not move the character.")
+  end
 
   why = catch(:stay_finished) do
     check = lambda do
@@ -107,6 +118,9 @@ stay = lambda do
       check.call
       skill = spells.keys.select { |name| DRSkill.getxp(name) <= threshold }.min_by { |name| [DRSkill.getxp(name), DRSkill.getrank(name)] }
       if skill.nil?
+        break 'magic training goals met; play manually only if the room is clear for it' if mode == 'guild'
+        break 'magic training goals met' if mode == 'magic'
+
         if DRSkill.getxp('Performance') < performance_goal && !Script.running?('performance')
           played = start_script('performance', ['noclean'])
           throw :stay_finished, 'performance did not start' unless played
@@ -118,6 +132,8 @@ stay = lambda do
       stop_script('performance') if played && Script.running?('performance')
       if XMLData.prepared_spell != 'None' || Script.running?('performance') ||
          DRStats.mana < settings.training_spell_mana_threshold || DRStats.concentration < settings.waggle_spells_concentration_threshold
+        break 'casting slot or resources are not ready; check before restarting' if mode
+
         wait.call
         next
       end
@@ -154,11 +170,15 @@ stay = lambda do
       rescue Timeout::Error
         throw :stay_finished, "time limit reached while casting #{data['name']}"
       end
+      break 'one supervised cast complete' if mode
+
       pause 1
     end
   end
   counts = casts.map { |skill, count| "#{skill} #{count}" }.join(', ')
-  log.call(why == 'time is up' ? 'INFO' : 'WARN', "Done: #{why}. Confirmed casts: #{counts.empty? ? 'none' : counts}.")
+  complete = why == 'time is up' || why == 'one supervised cast complete' || why.start_with?('magic training goals met')
+  log.call(complete ? 'INFO' : 'WARN',
+           "Done: #{why}. Confirmed casts: #{counts.empty? ? 'none' : counts}.")
 end
 
 stay.call

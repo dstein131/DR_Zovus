@@ -41,9 +41,9 @@ What it does:
     seconds spent with go2 and with combat-trainer running; and how long each
     item was in the right hand during combat. Prints one summary line.
 
-It sends no game commands and reads only Lich's cached data. Stop it with
-;kill zovos-train: it stops the script it started and records the block as
-interrupted.
+The T2 loot guard uses bounded read-only queries before and after the hunt.
+Stop it with ;kill zovos-train: it stops the script it started and records
+the block as interrupted.
 =end
 
 require 'json'
@@ -165,6 +165,8 @@ train = lambda do
 
   command = ([child] + rest).join(' ')
   settings = get_settings([suffix])
+  loot = settings.loot_maintenance if suffix == 't2' && rest == ['t2'] && child == 'hunting-buddy' && settings.respond_to?(:loot_maintenance)
+  loot_enabled = !loot.nil? && !(loot.is_a?(Hash) && loot['enabled'] == false)
   list = settings.training_list.is_a?(Array) ? settings.training_list.select { |entry| entry.is_a?(Hash) } : []
   name_of = ->(entry) { (entry['name'] || Array(entry['skill']).join(', ')).to_s }
   block = list.find { |entry| Array(entry['scripts']).any? { |line| line.to_s.split == ['zovos-train'] + words } }
@@ -224,6 +226,7 @@ train = lambda do
   seconds_in = { 'travel' => 0, 'combat' => 0 }
   hands = Hash.new(0)
   health_before = DRStats.health
+  loot_before = loot_after = nil
   finish = lambda do |result, stop_reason, before = nil, after = nil, seconds = nil|
     changed = before && after ? (before.keys | after.keys).select { |name| before[name] != after[name] || (before[name] && peaks[name].to_i > before[name][2]) } : []
     skills = (targets | changed).to_h do |name|
@@ -266,6 +269,7 @@ train = lambda do
                'max_minutes' => max_minutes, 'skills' => skills, 'travel_s' => seconds_in['travel'], 'combat_s' => seconds_in['combat'],
                'hands' => hands, 'health' => [health_before, DRStats.health],
                'misses' => state[label].is_a?(Hash) ? state[label]['misses'].to_i : 0 }
+    record['loot'] = { 'before' => loot_before, 'after' => loot_after } if loot_enabled
     append.call(record)
     log.call(%w[learned full].include?(progress) || result == 'yielded' ? 'INFO' : 'WARN', describe.call(record))
     if entry && entry['misses'] >= miss_limit
@@ -318,7 +322,9 @@ train = lambda do
     end
   end
 
-  busy = [child, 'go2'].find { |name| Script.running?(name) }
+  rivals = [child, 'go2']
+  rivals.concat(%w[zovos-loot pick sell-loot restock plantheal zovos-stay healme healer]) if loot_enabled
+  busy = rivals.find { |name| Script.running?(name) }
   if busy
     finish.call('not_owned', "#{busy} is already running")
     wait_idle.call(idle_seconds)
@@ -328,6 +334,31 @@ train = lambda do
     finish.call('failed_to_start', "no script named #{child}")
     wait_idle.call(idle_seconds)
     next
+  end
+
+  if loot_enabled
+    require File.join(SCRIPT_DIR, 'custom', 'zovos-loot.rb')
+    begin
+      raise ZovosLoot::Unverified, 'Expected loot_maintenance.enabled: true or false.' unless loot.is_a?(Hash) && loot['enabled'] == true
+      unless Room.current&.id && DRRoom.npcs.empty? && standing? && !checkhidden && !checkinvisible && checkrt.zero?
+        raise ZovosLoot::Unverified, 'Not safe to inspect loot in this room.'
+      end
+      loot_before = ZovosLoot.snapshot(loot)
+      log.call('INFO', "Before hunt: #{ZovosLoot.summary(loot_before)}.")
+      reason = ZovosLoot.maintenance_reason(loot, loot_before)
+      current_risk = unsafe.call
+      reason ||= "unsafe: #{current_risk.join(', ')}" unless current_risk.empty?
+    rescue ZovosLoot::Unverified => e
+      reason = e.message
+    end
+    if reason
+      finish.call('blocked_maintenance', reason)
+      stop_t2.call("Hunt not started: #{reason}. Once safe, run ;zovos-loot for a maintenance report")
+      next
+    end
+
+    Flags.add('zovos-loot-pouch-full', ZovosLoot::FULL_POUCH)
+    before_dying { Flags.delete('zovos-loot-pouch-full') }
   end
 
   began = clock.call
@@ -352,6 +383,7 @@ train = lambda do
   waited = 2
   timed_out = false
   unsafe_during = []
+  loot_stop = nil
   while Script.running?(child)
     if unsafe_during.empty? && (unsafe_during = unsafe.call).any?
       stop_t2.call("#{label} became unsafe: #{unsafe_during.join(', ')}")
@@ -363,6 +395,18 @@ train = lambda do
         stop_script(child)
         stop_script('go2') if Script.running?('go2')
         break
+      end
+    end
+    if loot_enabled && unsafe_during.empty? && !loot_stop
+      hunt = $HUNTING_BUDDY
+      unless hunt.equal?(earlier_hunt) || !hunt.respond_to?(:stop_hunting)
+        loot_stop = if Flags['zovos-loot-pouch-full'] then 'gem pouch needs attention'
+                    elsif hunt.respond_to?(:hunt_stop_reason) && hunt.hunt_stop_reason == :encumbrance then 'hunting-buddy stopped for encumbrance'
+                    end
+        if loot_stop
+          hunt.stop_hunting
+          stop_t2.call("Maintenance handoff: #{loot_stop}. Requested the regular hunting-buddy return; no transactions attempted")
+        end
       end
     end
     if max_minutes && waited >= max_minutes * 60
@@ -388,7 +432,29 @@ train = lambda do
   reasons = unsafe_during | unsafe.call
   hunt = $HUNTING_BUDDY
   hunt_reason = hunt.hunt_stop_reason if child == 'hunting-buddy' && !hunt.equal?(earlier_hunt) && hunt.respond_to?(:hunt_stop_reason)
+  maintenance_reason = nil
+  if loot_enabled && reasons.empty?
+    begin
+      unless Room.current&.id && Room.current.id == settings.safe_room && DRRoom.npcs.empty? && standing? &&
+             !checkhidden && !checkinvisible && checkrt.zero?
+        raise ZovosLoot::Unverified, 'Safe hunt return not confirmed; inspect room and condition manually.'
+      end
+
+      loot_after = ZovosLoot.snapshot(loot)
+      log.call('INFO', "After hunt: #{ZovosLoot.summary(loot_after)}.")
+      maintenance_reason = loot_stop
+      maintenance_reason ||= 'gem pouch needs attention' if Flags['zovos-loot-pouch-full']
+      maintenance_reason ||= 'hunting-buddy stopped for encumbrance' if hunt_reason == :encumbrance
+      maintenance_reason ||= ZovosLoot.maintenance_reason(loot, loot_after)
+    rescue ZovosLoot::Unverified => e
+      maintenance_reason = e.message
+    end
+    if maintenance_reason && !loot_stop
+      stop_t2.call("Maintenance handoff: #{maintenance_reason}. Once safe, run ;zovos-loot; no automatic maintenance or restart")
+    end
+  end
   stop_reason = if !reasons.empty? then "unsafe: #{reasons.join(', ')}"
+                elsif maintenance_reason then "maintenance: #{maintenance_reason}"
                 elsif timed_out then "time limit of #{max_minutes} min reached"
                 elsif hunt_reason then "hunt ended: #{hunt_reason}"
                 elsif start && !gate.empty? && gate.all? { |name| after[name] && after[name][2] >= start } then 'start threshold reached'
@@ -397,6 +463,7 @@ train = lambda do
                 end
   seconds = (clock.call - began).round
   result = if unsafe_during.any? then 'interrupted'
+           elsif maintenance_reason then 'maintenance_due'
            elsif timed_out then 'timed_out'
            else 'completed'
            end

@@ -35,12 +35,18 @@ before YAML loading, see [troubleshooting](docs/troubleshooting.md).
 
 | Area | Purpose |
 |---|---|
-| [`profiles/`](profiles/) | Shared `Zovos-setup.yaml`, attended `Zovos-t2.yaml`, its signature weapon overlay `Zovos-sig.yaml`, and the experimental `Zovos-def.yaml` (not in the T2 rotation). `policy/Zovos-training.yaml` is offline only. |
+| [`profiles/`](profiles/) | Shared setup, T2 and its signature overlay, the experimental defensive trial, community plant, and stationary guild and magic profiles. `policy/Zovos-training.yaml` is offline only. |
 | [`scripts/custom/`](scripts/custom/) | `zovos-status` reads cached state without sending commands. `zovos-titles` searches titles. `zovos-train` records blocks, bounds town trainers, and backs off unproductive blocks. `zovos-guardian` monitors hunts. `zovos-stop` requests orderly shutdown. `zovos-stay` is a separate, stationary magic and Performance trial. |
 | [`character/`](character/) | Reported baseline and private snapshots (ignored by Git). `ruby tools/training_audit.rb import` builds one from pasted `EXP ALL` output. |
 | [`config/`](config/), [`tools/`](tools/) | Machine-local configuration, discovery, validation, managed deployment, and offline training audits: `report`, `plan`, `titles`, `blocks`, and `schedule`. |
 | [`tests/`](tests/), [CI](.github/workflows/validate.yml) | Ruby syntax, mocked Lich state, YAML, and Windows filesystem fixture tests. No game connection or deployment. |
 | [`.vscode/`](.vscode/), [Copilot instructions](.github/copilot-instructions.md) | Editor settings, explicit tasks, and contributor guidance. |
+
+See the [attended Empath workflows](docs/empath-workflows.md) for community
+plant preflight, separate guild and magic-only modes, and the opt-in Rage
+tattoo integration.
+See the [loot maintenance guide](docs/loot-maintenance.md) for the T2
+encumbrance guard, attended box clearance, and verified teller deposits.
 
 Genie remains the frontend, Lich owns scripting and state, and DR-Scripts owns
 community functionality. There are no Genie runtime artifacts or local
@@ -75,7 +81,7 @@ baseline and the
 
 ## Deploy and recover
 
-Close Lich and Genie, run `status`, and review the ten project-owned targets
+Close Lich and Genie, run `status`, and review the project-owned targets
 before approving `apply`. No upstream files are changed. Rollback restores
 the previous files and removes only new files introduced by that deployment
 if they still match the installed hashes.

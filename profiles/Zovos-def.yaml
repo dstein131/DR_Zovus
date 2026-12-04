@@ -18,6 +18,8 @@
 # hunts. combat-trainer loads t2 and then def for the encounter itself.
 health_threshold: 75
 sell_loot_skip_bank: true
+# Keep the defensive trial focused on combat; it inherits T2 settings.
+loot_bodies: false
 
 # The return to safe_room uses hunting-buddy's own settings. Match the worn
 # set in Zovos-t2.yaml so that return does not change armor.

@@ -150,6 +150,14 @@ buff_spells:
     use_auto_mana: true
     command: warrior to behavior defensive
 
+# Separate from buff_spells: the combat plugin must send bare INVOKE TATTOO.
+rage_tattoo:
+  enabled: false
+  prep_mana_verified: false
+  prep_mana: 1
+  total_mana: 20
+  recast_minutes: 1
+
 # Out-of-combat training_spells and magic_training_room are in
 # Zovos-setup.yaml, because magic-training reads only that file.
 
@@ -200,6 +208,7 @@ training_abilities:
 hunting_info:
   - :zone: gigantic_lachmate
     :duration: 20
+    stop_on_encumbrance: 2
     stop_on:
       - Twohanded Edged
       - Staves
@@ -212,6 +221,7 @@ hunting_info:
       - zovos-guardian
   - :zone: gigantic_lachmate
     :duration: 20
+    stop_on_encumbrance: 2
     stop_on:
       - Small Edged
       - Small Blunt
@@ -234,11 +244,27 @@ hunting_info:
     during:
       - zovos-guardian
 health_threshold: 60
+# Suppress hunting-buddy's pre-hunt restock. Run sell-loot separately.
 sell_loot_skip_bank: true
-loot_bodies: false
+loot_bodies: true
+custom_loot_type: treasure
+box_loot_limit: 0
+tie_gem_pouches: false
 skinning:
   skin: false
   dissect: false
+
+# Project-only settings. Leave the source unset until a unique, dedicated
+# hunting-box container is verified in game. Box pickup remains disabled.
+loot_maintenance:
+  enabled: true
+  pause_at_encumbrance: 1
+  box_thresholds: [10, 15, 20]
+  box_source:
+  cash_reserve_copper:
+    kronars: 300
+    lirums: 300
+    dokoras: 300
 
 weapon_training:
   Small Edged: sickle

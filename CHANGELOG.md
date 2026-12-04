@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Pause T2 for loot maintenance at the configured burden or backlog threshold.
+  Add an attended loot report and a one-shot, verified personal teller deposit.
+- Add opt-in Rage tattoo support for the normal T2 construct legs, disabled
+  until verified; add supervised community plant preflight and separate
+  stationary guild and magic-only modes.
+- Enable treasure pickup in both T2 lachmate legs without boxes or skinning.
+  Configure attended gem sales and Kronar deposits, keeping three silver.
 - Give flamberge, quarterstaff and akabo a signature-only lachmate leg
   before the 15-skill maintenance leg. Keep the existing worn armor and
   default zone; add an experimental, manual-only scuttler overlay.

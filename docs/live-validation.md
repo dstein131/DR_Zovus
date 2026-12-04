@@ -16,7 +16,7 @@ exact text is unknown the step says to record it.
 | --- | --- | --- |
 | 0.1 | `.\tools\validate.ps1` | Every check passes. |
 | 0.2 | `ruby tools\training_audit.rb schedule --profile profiles\Zovos-t2.yaml --hours 12 --worst-case` | Every nonfallback block runs in the model; this does not verify game gains or travel. |
-| 0.3 | `ruby tools\deploy.rb status` after [deployment](installation.md#deploy-back-up-and-restore) | All ten runtime files match the repository. Never install the T2 profile without its scripts and signature overlay. |
+| 0.3 | `ruby tools\deploy.rb status` after [deployment](installation.md#deploy-back-up-and-restore) | All managed runtime files match the repository. Never install the T2 profile without its scripts and signature overlay. |
 
 Before validating the defensive Guardian Spirit order, confirm the active
 profiles use `command: warrior to behavior defensive`. Apply the shared
@@ -75,6 +75,9 @@ Do not raise a limit simply to make a stuck trainer run longer.
 Fare for the ferry on hand. Confirm with `PERCEIVE` that the creatures in
 the estate have no life essence before any attack, as before.
 
+With T2 looting enabled, check the [gem pouch](#loot-sale-and-bank-check)
+before starting the hunt.
+
 | # | Watch for | Expect | Record |
 | --- | --- | --- | --- |
 | 4.1 | After the equipment and construct checks, `,hunting-buddy t2` start | First a signature leg (`construct t2 sig`), then the full rotation (`construct t2`); up to 20 minutes each. A full leg can be skipped. | Which legs started, and travel time. |
@@ -90,6 +93,31 @@ the estate have no life essence before any attack, as before.
 `def` is a separate, unverified scuttler overlay, not a next step in this
 checklist. Do not select it automatically or rely on its crowd monitor to
 prevent Enrichment.
+
+### Loot, sale and bank check
+
+1. Before hunting, verify that `my gem pouch` identifies a single worn,
+   **untied** pouch reserved for sales, with room for new gems. Check
+   [`STORE LIST`](https://drwiki.play.net/Store_command) and, if needed, set
+   `STORE GEMS IN MY GEM POUCH` after verifying the selector. Keep gems you
+   want to save elsewhere. This workflow does not buy replacement pouches.
+2. On both lachmate legs, watch for `LOOT <corpse> TREASURE`. Confirm that
+   coins are collected and stowed gems go into the pouch. Other standard
+   treasure may be stowed, but boxes and skinning are disabled. Stop if the
+   pouch is missing, tied, or full. Looting is disabled for the `def` trial.
+3. Back in Crossing, healthy, out of combat, and with T2 stopped, run
+   `,zovos-loot`. Follow the [attended maintenance guide](loot-maintenance.md)
+   to check the backlog, isolate ordinary gems, and bank excess currency.
+   Verify the teller reply, the change in cash and burden, and your ferry
+   fare before manually restarting T2.
+
+[`sell-loot`][loot-sale] reads only the shared profile. The T2 banking skip
+remains on to avoid pre-hunt `restock`. Do not add a sale to
+`hunting_info.after`: [`hunting-buddy`][loot-hunt] also runs that hook on
+skipped hunts and when stopping for bleeding.
+
+[loot-sale]: https://github.com/elanthia-online/dr-scripts/blob/3f9f78a1f35de268f808110c71dda57953e6de80/sell-loot.lic
+[loot-hunt]: https://github.com/elanthia-online/dr-scripts/blob/3f9f78a1f35de268f808110c71dda57953e6de80/hunting-buddy.lic
 
 ## 5. Stationary mode (separate trial)
 

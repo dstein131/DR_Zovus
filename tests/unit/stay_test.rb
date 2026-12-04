@@ -59,7 +59,7 @@ end
 class StayTest < Minitest::Test
   SCRIPT_PATH = File.expand_path('../../scripts/custom/zovos-stay.lic', __dir__)
   Settings = Struct.new(:training_spells, :magic_exp_training_max_threshold, :health_threshold, :waggle_force_cambrinth,
-                        :training_spell_mana_threshold, :waggle_spells_concentration_threshold, keyword_init: true)
+                        :training_spell_mana_threshold, :waggle_spells_concentration_threshold, :magic_training_room, keyword_init: true)
   SPELLS = { 'Augmentation' => { 'name' => 'Refresh', 'abbrev' => 'ref', 'use_auto_mana' => true },
              'Warding' => { 'name' => 'Manifest Force', 'abbrev' => 'maf', 'use_auto_mana' => true },
              'Utility' => { 'name' => 'Blood Staunching', 'abbrev' => 'bs' } }.freeze
@@ -156,6 +156,38 @@ class StayTest < Minitest::Test
     assert_includes output, 'Confirmed casts: Warding 2, Augmentation 2, Utility 2.'
     assert_empty @sent
     assert_empty @started
+  end
+
+  def test_named_profile_refuses_wrong_room_without_casting_or_starting_music
+    @settings.magic_training_room = 5713
+    assert_includes run_script('1 guild'), 'Not in the guild profile'
+    assert_empty casts
+    assert_empty @started
+  end
+
+  def test_magic_profile_stops_when_magic_goals_are_met_without_starting_music
+    @settings.magic_training_room = 851
+    DRSkill.xp.merge!('Augmentation' => 33, 'Warding' => 33, 'Utility' => 33)
+    assert_includes run_script('1 magic'), 'magic training goals met'
+    assert_empty @started
+  end
+
+  def test_named_profiles_require_a_new_start_for_each_cast
+    %w[guild magic].each do |mode|
+      setup
+      @settings.magic_training_room = Room.id = mode == 'guild' ? 5713 : 851
+      assert_includes run_script(mode), 'one supervised cast complete'
+      assert_equal ['Manifest Force'], casts
+      assert_empty @started
+    end
+  end
+
+  def test_named_profile_does_not_wait_to_cast_after_resources_recover
+    @settings.magic_training_room = 851
+    DRStats.mana = 25
+    at(1) { DRStats.mana = 100 }
+    assert_includes run_script('magic'), 'resources are not ready'
+    assert_empty casts
   end
 
   def test_plays_once_the_magic_skills_are_learning_well_and_stops_the_song_to_cast_again

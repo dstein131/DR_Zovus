@@ -12,10 +12,15 @@ class Deploy
 
   MANIFEST = {
     'profiles/Zovos-def.yaml' => 'scripts/profiles/Zovos-def.yaml',
+    'profiles/Zovos-guild.yaml' => 'scripts/profiles/Zovos-guild.yaml',
+    'profiles/Zovos-magic.yaml' => 'scripts/profiles/Zovos-magic.yaml',
+    'profiles/Zovos-plant.yaml' => 'scripts/profiles/Zovos-plant.yaml',
     'profiles/Zovos-setup.yaml' => 'scripts/profiles/Zovos-setup.yaml',
     'profiles/Zovos-sig.yaml' => 'scripts/profiles/Zovos-sig.yaml',
     'profiles/Zovos-t2.yaml' => 'scripts/profiles/Zovos-t2.yaml',
-    **%w[guardian status stay stop titles train].to_h do |name|
+    'scripts/custom/combat-trainer-plugin-zovos-rage.rb' => 'scripts/custom/combat-trainer-plugin-zovos-rage.rb',
+    'scripts/custom/zovos-loot.rb' => 'scripts/custom/zovos-loot.rb',
+    **%w[guardian loot plant status stay stop titles train].to_h do |name|
       path = "scripts/custom/zovos-#{name}.lic"
       [path, path]
     end

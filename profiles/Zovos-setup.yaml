@@ -18,6 +18,16 @@ buff_spells:
     use_auto_mana: true
     command: warrior to behavior defensive
 
+# Attended sell-loot reads the shared profile, not the T2 suffix.
+gem_pouch_adjective: gem
+gem_pouch_noun: pouch
+sell_loot_pouch: true
+sell_loot_bundle: false
+sell_loot_skip_bank: false
+sell_loot_skip_exchange: true
+sell_loot_money_on_hand: 3 silver
+bankbot_enabled: false
+
 # magic-training.lic (out of combat) reads only this file. Room 851 is the
 # base safe room, Wilds, Pine Needle Path, where the upstream town trainer
 # also casts.
