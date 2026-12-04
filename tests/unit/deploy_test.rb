@@ -34,6 +34,45 @@ class DeployTest < Minitest::Test
   def installed(relative) = File.binread(File.join(@lich, relative))
   def statuses = @deploy.items.to_h { |item| [item.relative, item.status] }
 
+  def test_managed_custom_scripts_have_distinct_lich_lookup_names
+    names = Deploy::MANIFEST.values.grep(%r{\Ascripts/custom/}).group_by do |path|
+      File.basename(path, File.extname(path)).downcase
+    end
+    assert_empty names.values.select { |paths| paths.size > 1 },
+                 'Lich resolves .rb and .lic files with the same basename as the same command'
+  end
+
+  def test_apply_retires_owned_shadow_script_and_rollback_restores_it
+    shadow = 'scripts/custom/zovos-loot.rb'
+    helper = 'scripts/custom/zovos-loot-support.rb'
+    write(@repo, shadow, "old helper\n")
+    write(@repo, helper, "new helper\n")
+    old = Deploy.new(repo: @repo, lich_root: @lich, state_dir: File.join(@root, 'state'), manifest: { shadow => shadow })
+    old.apply
+    fixed = Deploy.new(repo: @repo, lich_root: @lich, state_dir: File.join(@root, 'state'), manifest: { helper => helper })
+
+    assert_equal 'retire', fixed.items.find { |item| item.relative == shadow }.status
+    result = fixed.apply
+    assert_equal [[helper], [shadow]], result.values_at(:written, :removed)
+    refute File.exist?(File.join(@lich, shadow))
+    assert_equal "new helper\n", installed(helper)
+    fixed.rollback
+    assert_equal "old helper\n", installed(shadow)
+    refute File.exist?(File.join(@lich, helper))
+  end
+
+  def test_retirement_never_removes_an_unowned_or_edited_shadow
+    shadow = 'scripts/custom/zovos-loot.rb'
+    write(@repo, shadow, "old helper\n")
+    old = Deploy.new(repo: @repo, lich_root: @lich, state_dir: File.join(@root, 'state'), manifest: { shadow => shadow })
+    write(@lich, shadow, "local helper\n")
+    assert_match(/not removing retired file.*unowned/, assert_raises(Deploy::Error) { @deploy.apply(force: true) }.message)
+    old.apply(force: true)
+    write(@lich, shadow, "edited helper\n")
+    assert_match(/not removing retired file.*drift/, assert_raises(Deploy::Error) { @deploy.apply(force: true) }.message)
+    assert_equal "edited helper\n", installed(shadow)
+  end
+
   def test_lists_only_zovos_profiles_and_scripts_and_refuses_files_it_did_not_install
     assert_equal({ 'scripts/profiles/Zovos-t2.yaml' => 'unowned', 'scripts/custom/zovos-train.lic' => 'new' }, statuses)
     error = assert_raises(Deploy::Error) { @deploy.apply }

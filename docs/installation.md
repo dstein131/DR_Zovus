@@ -82,6 +82,11 @@ changed file by default. Use `apply --force` only after identifying and
 reviewing the exact differences and explicitly approving their replacement.
 Keep the backup ID and `.local\deploy` private.
 
+If `status` lists `retire scripts/custom/zovos-loot.rb`, `apply` backs up
+and removes that obsolete helper. It otherwise shadows `,zovos-loot` in
+Lich. If the file is unowned or edited, deployment stops even with
+`--force`; identify and preserve the conflicting file before proceeding.
+
 To undo the latest apply with Lich and Genie closed, run
 `& $ruby tools\deploy.rb rollback`. An optional backup ID must name the
 latest apply. Rollback checks for live drift before restoring existing files

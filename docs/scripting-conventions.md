@@ -21,6 +21,10 @@ a syntax error at start. Put text after the colon or use several words
 (`How to use:`). The unit tests load each script through
 `tests/support/lich_script.rb`, which refuses a file with such a line.
 
+Give Ruby helpers a different basename from any `.lic` entry point. Lich
+considers both `.rb` and `.lic` when resolving a bare script name and does
+not prefer `.lic` over a helper with the same basename.
+
 ## Runtime safety and observability
 
 - No autostart, skill scheduler, movement, or recovery loop by default.

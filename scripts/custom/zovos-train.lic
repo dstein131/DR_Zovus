@@ -337,7 +337,7 @@ train = lambda do
   end
 
   if loot_enabled
-    require File.join(SCRIPT_DIR, 'custom', 'zovos-loot.rb')
+    require File.join(SCRIPT_DIR, 'custom', 'zovos-loot-support.rb')
     begin
       raise ZovosLoot::Unverified, 'Expected loot_maintenance.enabled: true or false.' unless loot.is_a?(Hash) && loot['enabled'] == true
       unless Room.current&.id && DRRoom.npcs.empty? && standing? && !checkhidden && !checkinvisible && checkrt.zero?

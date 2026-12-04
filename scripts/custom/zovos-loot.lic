@@ -5,7 +5,7 @@ Attended loot maintenance report or one exact personal bank deposit.
 No movement, withdrawals, exchange, debt payment, sales, or item handling.
 =end
 
-require File.join(SCRIPT_DIR, 'custom', 'zovos-loot.rb')
+require File.join(SCRIPT_DIR, 'custom', 'zovos-loot-support.rb')
 
 maintenance = lambda do
   log = ->(message) { respond("[zovos-loot] #{message}") }

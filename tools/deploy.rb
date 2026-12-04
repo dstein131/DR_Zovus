@@ -40,10 +40,12 @@ begin
     puts "Latest backup: #{deploy.last_backup}" if deploy.last_backup
   when 'apply'
     result = deploy.apply(force: options[:force] == true)
-    if result[:written].empty?
+    removed = result.fetch(:removed, [])
+    if result[:written].empty? && removed.empty?
       puts 'Nothing to do: the install already matches the repository.'
     else
       result[:written].each { |relative| puts "installed #{relative}" }
+      removed.each { |relative| puts "retired   #{relative}" }
       puts "Verified #{result[:written].size} files by SHA-256. Backup: #{result[:backup]} (undo with: ruby tools/deploy.rb rollback)"
     end
   when 'rollback'

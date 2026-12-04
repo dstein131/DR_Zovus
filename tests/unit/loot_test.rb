@@ -4,7 +4,7 @@ require 'minitest/autorun'
 require_relative '../support/lich_script'
 
 SCRIPT_DIR = File.expand_path('../../scripts', __dir__)
-require_relative '../../scripts/custom/zovos-loot'
+require_relative '../../scripts/custom/zovos-loot-support'
 
 $ENC_MAP = { 'None' => 0, 'Light Burden' => 1, 'Somewhat Burdened' => 2 }.freeze
 XMLData = Struct.new(:game, :injuries).new('DR', {})

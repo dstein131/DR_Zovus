@@ -19,29 +19,31 @@ class Deploy
     'profiles/Zovos-sig.yaml' => 'scripts/profiles/Zovos-sig.yaml',
     'profiles/Zovos-t2.yaml' => 'scripts/profiles/Zovos-t2.yaml',
     'scripts/custom/combat-trainer-plugin-zovos-rage.rb' => 'scripts/custom/combat-trainer-plugin-zovos-rage.rb',
-    'scripts/custom/zovos-loot.rb' => 'scripts/custom/zovos-loot.rb',
+    'scripts/custom/zovos-loot-support.rb' => 'scripts/custom/zovos-loot-support.rb',
     **%w[guardian loot plant status stay stop titles train].to_h do |name|
       path = "scripts/custom/zovos-#{name}.lic"
       [path, path]
     end
   }.freeze
+  RETIRED = ['scripts/custom/zovos-loot.rb'].freeze
   Item = Struct.new(:source, :target, :relative, :status, :source_hash, :target_hash, keyword_init: true)
 
-  def initialize(repo:, lich_root:, state_dir:, manifest: MANIFEST, now: -> { Time.now.utc })
+  def initialize(repo:, lich_root:, state_dir:, manifest: MANIFEST, retired: RETIRED, now: -> { Time.now.utc })
     @repo = File.realpath(repo)
     @lich_root = File.realpath(lich_root)
     @state_dir = File.expand_path(state_dir)
     @manifest = manifest
+    @retired = retired - manifest.values
     @now = now
     raise Error, "Lich scripts folder not found: #{@lich_root}" unless File.directory?(target_path('scripts'))
   rescue Errno::ENOENT => e
     raise Error, e.message
   end
 
-  # same | new | update (last deployed hash matches) | unowned | drift
+  # same | new | update (last deployed hash matches) | retire | unowned | drift
   def items
     deployed = state.fetch('files')
-    @manifest.map do |source_name, relative|
+    current = @manifest.map do |source_name, relative|
       source = File.join(@repo, source_name)
       target = target_path(relative)
       source_hash = hash_file(source)
@@ -56,6 +58,17 @@ class Deploy
                end
       Item.new(source: source, target: target, relative: relative, status: status, source_hash: source_hash, target_hash: target_hash)
     end
+    current + @retired.filter_map do |relative|
+      target = target_path(relative)
+      target_hash = hash_file(target)
+      next unless target_hash
+
+      status = if !deployed.key?(relative) then 'unowned'
+               elsif deployed[relative] == target_hash then 'retire'
+               else 'drift'
+               end
+      Item.new(target: target, relative: relative, status: status, target_hash: target_hash)
+    end
   end
 
   def apply(force: false)
@@ -64,12 +77,15 @@ class Deploy
       inspected = items
       pending = inspected.reject { |item| item.status == 'same' }
       conflicts = pending.select { |item| %w[unowned drift].include?(item.status) }
+      if (conflict = conflicts.find { |item| item.source.nil? })
+        raise Error, "not removing retired file #{conflict.relative} (#{conflict.status}); inspect and move it aside manually"
+      end
       unless conflicts.empty? || force
         names = conflicts.map { |item| "#{item.relative} (#{item.status})" }
         raise Error, "not overwriting #{names.join(', ')}; compare them, then rerun with --force (a backup is taken first)"
       end
 
-      files = inspected.to_h { |item| [item.relative, item.source_hash] }
+      files = inspected.select(&:source).to_h { |item| [item.relative, item.source_hash] }
       if pending.empty?
         write_state(previous.merge('files' => files)) if previous['files'] != files
         next({ written: [], backup: nil })
@@ -79,14 +95,23 @@ class Deploy
       # Keep the backup discoverable if an interrupted apply only writes some files.
       write_state(previous.merge('last_backup' => id))
       pending.each do |item|
-        unless hash_file(item.target) == item.target_hash
+        target = target_path(item.relative)
+        unless hash_file(target) == item.target_hash
           raise Error, "#{item.relative} changed after preview; stopped. Backup: #{id}"
         end
 
-        install(item.source, target_path(item.relative), item.source_hash)
+        if item.source
+          install(item.source, target, item.source_hash)
+        else
+          File.delete(target)
+          raise Error, "Retired file still exists: #{item.relative}" if hash_file(target)
+        end
       end
       write_state(previous.merge('files' => files, 'last_backup' => id))
-      { written: pending.map(&:relative), backup: id }
+      written, removed = pending.partition(&:source)
+      result = { written: written.map(&:relative), backup: id }
+      result[:removed] = removed.map(&:relative) unless removed.empty?
+      result
     end
   end
 
@@ -103,7 +128,7 @@ class Deploy
       backup = JSON.parse(File.read(File.join(folder, 'backup.json')))
       previous = backup.fetch('previous')
       entries = backup.fetch('entries')
-      unless previous['lich_root'] == @lich_root && entries.is_a?(Hash) && (entries.keys - @manifest.values).empty?
+      unless previous['lich_root'] == @lich_root && entries.is_a?(Hash) && (entries.keys - (@manifest.values + @retired)).empty?
         raise Error, "Backup #{id} does not match this installation and manifest"
       end
 
