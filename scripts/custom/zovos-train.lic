@@ -341,12 +341,33 @@ train = lambda do
     next
   end
 
+  loot_room_checks = nil
   if loot_enabled
     require File.join(SCRIPT_DIR, 'custom', 'zovos-loot-support.rb')
+    loot_room_checks = lambda do |returning: false|
+      room_id = Room.current&.id
+      roster = DRRoom.npcs
+      blocked = []
+      if !room_id
+        blocked << 'current room is not mapped'
+      elsif returning && room_id != settings.safe_room
+        blocked << (settings.safe_room ? "not back in safe room #{settings.safe_room} (current room #{room_id})" : 'no safe return room configured')
+      end
+      if !roster.is_a?(Array)
+        blocked << 'room creature list is unconfirmed'
+      elsif !roster.empty?
+        blocked << 'Lich detects creatures or other NPCs in the room'
+      end
+      blocked << 'not standing' unless standing?
+      blocked << 'hidden or invisible' if checkhidden || checkinvisible
+      blocked << 'still in roundtime' unless checkrt.zero?
+      blocked
+    end
     begin
       raise ZovosLoot::Unverified, 'Expected loot_maintenance.enabled: true or false.' unless loot.is_a?(Hash) && loot['enabled'] == true
-      unless Room.current&.id && DRRoom.npcs.empty? && standing? && !checkhidden && !checkinvisible && checkrt.zero?
-        raise ZovosLoot::Unverified, 'Not safe to inspect loot in this room.'
+      blocked = loot_room_checks.call
+      if blocked.any?
+        raise ZovosLoot::Unverified, "Loot check not run: #{blocked.join('; ')}"
       end
       loot_before = ZovosLoot.snapshot(loot)
       log.call('INFO', "Before hunt: #{ZovosLoot.summary(loot_before)}.")
@@ -358,7 +379,7 @@ train = lambda do
     end
     if reason
       finish.call('blocked_maintenance', reason)
-      stop_t2.call("Hunt not started: #{reason}. Once safe, run ;zovos-loot for a maintenance report")
+      stop_t2.call("Hunt not started: #{reason.delete_suffix('.')}. Once safe, run ;zovos-loot for a maintenance report")
       next
     end
 
@@ -462,9 +483,9 @@ train = lambda do
   maintenance_reason = nil
   if loot_enabled && reasons.empty?
     begin
-      unless Room.current&.id && Room.current.id == settings.safe_room && DRRoom.npcs.empty? && standing? &&
-             !checkhidden && !checkinvisible && checkrt.zero?
-        raise ZovosLoot::Unverified, 'Safe hunt return not confirmed; inspect room and condition manually.'
+      blocked = loot_room_checks.call(returning: true)
+      if blocked.any?
+        raise ZovosLoot::Unverified, "Safe hunt return not confirmed: #{blocked.join('; ')}"
       end
 
       loot_after = ZovosLoot.snapshot(loot)
@@ -477,7 +498,7 @@ train = lambda do
       maintenance_reason = e.message
     end
     if maintenance_reason && !loot_stop
-      stop_t2.call("Maintenance handoff: #{maintenance_reason}. Once safe, run ;zovos-loot; no automatic maintenance or restart")
+      stop_t2.call("Maintenance handoff: #{maintenance_reason.delete_suffix('.')}. Once safe, run ;zovos-loot; no automatic maintenance or restart")
     end
   end
   stop_reason = if !reasons.empty? then "unsafe: #{reasons.join(', ')}"

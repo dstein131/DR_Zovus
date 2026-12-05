@@ -86,6 +86,7 @@ class TrainTest < Minitest::Test
     @tick = nil
     @start_result = true
     @bleeding = @stunned = @dead = false
+    @roundtime = 0
     @settings = Settings.new(
       training_list: [
         { 'name' => 'Empathy walk', 'skill' => 'Empathy', 'start' => 25, 'scripts' => [WALK] },
@@ -106,6 +107,8 @@ class TrainTest < Minitest::Test
     UserVars.t2_timers = {}
     DRStats.health = 100
     DRC.right_hand = nil
+    Room.current.id = 851
+    DRRoom.npcs = []
     Lich::DragonRealms::Creature.in_room = []
     $T2 = FakeT2.new(0)
     $HUNTING_BUDDY = nil
@@ -121,7 +124,7 @@ class TrainTest < Minitest::Test
   def stunned? = @stunned
   def bleeding? = @bleeding
   def standing? = true
-  def checkrt = 0
+  def checkrt = @roundtime
   def checkhidden = false
   def checkinvisible = false
   def before_dying(&block) = @dying << block
@@ -223,6 +226,45 @@ class TrainTest < Minitest::Test
       assert_empty @started
       assert_equal 1, $T2.shutdowns
     end
+  end
+
+  def test_hunt_guard_reports_creatures_and_roundtime_without_inspecting_or_hunting
+    enable_loot_guard('None')
+    DRRoom.npcs = ['thrall']
+    @roundtime = 2.5
+
+    record = run_line(HUNT)
+    assert_equal 'blocked_maintenance', record['result']
+    assert_includes record['stop_reason'], 'Lich detects creatures or other NPCs'
+    assert_includes record['stop_reason'], 'still in roundtime'
+    assert_equal ['None'], Lich::Util.burdens
+    assert_empty @started
+    assert_equal 1, $T2.shutdowns
+  end
+
+  def test_hunt_guard_reports_unknown_room_state_and_leaves_the_loot_uninspected
+    enable_loot_guard('None')
+    Room.current.id = nil
+    DRRoom.npcs = nil
+
+    record = run_line(HUNT)
+    assert_equal 'blocked_maintenance', record['result']
+    assert_includes record['stop_reason'], 'current room is not mapped'
+    assert_includes record['stop_reason'], 'room creature list is unconfirmed'
+    assert_equal ['None'], Lich::Util.burdens
+    assert_empty @started
+  end
+
+  def test_hunt_guard_reports_a_wrong_return_room_without_inspecting_again
+    enable_loot_guard('None', 'None')
+    child_ends_after(1, 'hunting-buddy') { Room.current.id = 5713 }
+
+    record = run_line(HUNT)
+    assert_equal 'maintenance_due', record['result']
+    assert_includes record['stop_reason'], 'not back in safe room 851 (current room 5713)'
+    assert_equal({ 'before' => ['None', nil], 'after' => nil }, record['loot'])
+    assert_equal ['None'], Lich::Util.burdens
+    assert_equal 1, $T2.shutdowns
   end
 
   def test_full_pouch_requests_orderly_hunt_stop_without_killing_the_trainer

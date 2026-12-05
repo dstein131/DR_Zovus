@@ -37,7 +37,13 @@ upstream calls those hooks on some skipped or bleeding hunts.
    In a clear room run `HEALTH` and confirm no current shock. If injured,
    recover first with a verified self-heal or attended `,healme`; repeat
    `HEALTH`. Stop if healing, gear, or mana is uncertain.
-2. Run `,zovos-loot`. It sends only bounded `ENCUMBRANCE`, `WEALTH`, and
+2. Run `,zovos-loot` from a clear, mapped room, standing and visible with
+   no roundtime. If T2 stops before sending a loot query, this is not a
+   new burden or box count. A guild courtyard with a thrall or pets can
+   still have NPCs on Lich's creature list. Move manually to a clear room
+   when safe (normally room 851, the configured safe return room), and
+   don't bypass the check by starting `hunting-buddy` directly. The report
+   sends only bounded `ENCUMBRANCE`, `WEALTH`, and
    `RUMMAGE /B MY BACK` queries with the current profile. Check `EXP
    LOCKSMITHING` before and after deliberate clearance. The report does
    not call `pick`, count the separate scavenger's pack or portal, traverse
