@@ -35,6 +35,15 @@ module TrainingAudit
     end
 
     def circle_requirements = Array(@circle['requirements']).select { |r| r.is_a?(Hash) && r['skill'] && r['ranks'].is_a?(Integer) }
+    def circle_targets
+      return [] unless @circle['target'].is_a?(Integer)
+
+      circle_requirements.flat_map do |req|
+        [req['ranks'], req['next_circle_ranks']].each_with_index.filter_map do |rank, i|
+          [@circle['target'] + i, req['skill'], rank] if rank.is_a?(Integer)
+        end
+      end
+    end
     def primary_weapons = Array(@weapons['primary']).map(&:to_s)
     def monitored_defenses = Array(@defenses['monitor']).map(&:to_s)
 
@@ -424,11 +433,25 @@ module TrainingAudit
                                   skillset_of: @map.method(:skillset_of), comparison: @comparison, titles: titles&.results)
       armor = ArmorReport.new(policy: @policy, snapshot: @snapshot, profile: @profile, comparison: @comparison, tdp_model: @tdp,
                               skillset_of: @map.method(:skillset_of))
-      [goals_section, classification_section(classification), priorities.to_markdown, defense_section, armor.to_markdown,
+      [goals_section, circle_section, classification_section(classification), priorities.to_markdown, defense_section, armor.to_markdown,
        weapon_section, titles&.to_markdown].compact
     end
 
     private
+
+    def circle_section
+      return if @policy.circle_targets.empty?
+
+      lines = ['## Circle progress', '', 'Tracked requirements only; confirm eligibility with EXP CIRCLE.',
+               '', '| Circle | Skill | Required ranks | Snapshot rank | Remaining |', '| --- | --- | --- | --- | --- |']
+      @policy.circle_targets.each do |target, name, needed|
+        skill = @snapshot&.skill(name)
+        current = skill.fractional_ranks if skill&.ranks && skill.percent
+        remaining = current && [needed - current, 0].max.round(2)
+        lines << "| #{target} | #{name} | #{needed} | #{current || UNKNOWN} | #{remaining || UNKNOWN} |"
+      end
+      lines.join("\n")
+    end
 
     def goals_section
       lines = ['## Policy', '', "Goals for #{@policy.character || UNKNOWN} (#{@policy.guild || UNKNOWN}), in priority order:", '']

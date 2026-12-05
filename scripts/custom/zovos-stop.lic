@@ -33,6 +33,7 @@ stop = lambda do
   end
   if Script.running?('hunting-buddy')
     if $HUNTING_BUDDY.respond_to?(:stop_hunting)
+      $zovos_operator_stopped_hunt = $HUNTING_BUDDY if Script.running?('zovos-train')
       $HUNTING_BUDDY.stop_hunting
       asked << 'hunting-buddy to end the hunt and walk back'
     else

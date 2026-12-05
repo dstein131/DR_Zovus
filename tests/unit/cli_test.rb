@@ -3,6 +3,9 @@
 require 'minitest/autorun'
 require 'open3'
 require 'rbconfig'
+require 'tmpdir'
+require 'json'
+require 'fileutils'
 
 # Runs the offline command-line tool against synthetic fixtures only.
 class CliTest < Minitest::Test
@@ -35,9 +38,18 @@ class CliTest < Minitest::Test
     assert ok
     assert_includes output, '# Training block log'
     assert_includes output, '- Empathy walk: 3 runs in a row taught nothing'
-    _, error, ok = tool('blocks')
-    refute ok
-    assert_includes error, 'blocks requires --log PATH'
+    Dir.mktmpdir do |dir|
+      config = File.join(dir, 'environment.json')
+      File.write(config, { 'lichRoot' => 'wrong', 'lichDataDir' => dir, 'characterName' => 'Testname' }.to_json)
+      FileUtils.cp(fixture('block_log_synthetic.jsonl'), File.join(dir, 'zovos-train-Testname.jsonl'))
+      discovered, _, ok = tool('blocks', '--environment', config)
+      assert ok
+      assert_equal output, discovered
+      File.write(config, '{}')
+      _, error, ok = tool('blocks', '--environment', config)
+      refute ok
+      assert_includes error, 'Set lichDataDir'
+    end
     _, error, ok = tool('blocks', '--log', fixture('no-such-file.jsonl'))
     refute ok
     assert_includes error, 'ERROR:'
@@ -68,6 +80,9 @@ class CliTest < Minitest::Test
     report, _, ok = tool('report', *arguments)
     assert ok
     assert_includes report, '## Progression between snapshots'
+    assert_includes report, '## Circle progress'
+    assert_includes report, '| 43 | Empathy | 250 | 241.0 | 9.0 |'
+    assert_includes report, '| Final pool | Contributing skill | Observed permanent rank change |'
     assert_includes report, '## Skill classification'
     _, error, ok = tool('plan', '--profile', fixture('profile_synthetic.yaml'))
     refute ok

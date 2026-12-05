@@ -2,8 +2,9 @@
 
 **Design only.** Zovos is an Elf Empath at circle 140. As of 2026-12-01 one
 attended construct hunt (standard gigantic lachmates via `,t2 t2`) has been
-run; spellbook, abilities, shock history and safe routes beyond that zone
-remain unverified. Circle is not proof of any of them. `;zovos-status` sends
+run. The [recorded spellbook](training-plan.md#december-4-operating-plan-what-the-43-blocks-actually-showed)
+confirms training candidates, not the ability to cast them safely today.
+Shock history and safe routes beyond that zone remain unverified. `;zovos-status` sends
 no game commands. Do not start a combat, travel, healing, or pet script as
 part of setup.
 
@@ -22,6 +23,99 @@ The project requires attended play: remain able to respond in the game and stop 
 | Manipulate | [Manipulate Friendship][manipulate] is learned, uses concentration, is penalized by shock, and cannot be relied on against constructs or undead. Friendly creatures can still use special attacks or act against others. | Confirm learned ability and compatible opponent; never assume success or use it as an emergency guarantee. Stop on shock, bad responses, or resource loss. |
 
 Pinned [`combat-trainer.lic`][ct] `is_offense_allowed?` returns true for non-Empaths/`permashocked`, `construct` mode, or `undead` mode with cached `DRSpells.active_spells['Absolution']`. It does **not** classify each target in that predicate. Its `harmless` spell handling can bypass the offense restriction, and its shock watcher reacts after messaging. The [pinned sample][sample] explicitly warns that construct mode has no failsafe. Do not set `permashocked` to suppress safety or copy the example to Zovos. `d#`, `r#`, and `innocence` represent trainer modes, not a guarantee of harmless play or successful disengagement; review gear changes, combat abilities, spell hooks, and cleanup steps as well as weapon attacks.
+
+## Ashu defense trial (experimental, not part of T2)
+
+**Keep the standard lachmate hunt for weapon backtraining.** Its published
+range ends at 550. Recorded Parry 559 and Shield 613 are better candidates
+for an Ashu trial than Evasion 670: the Ashu page reports an Evasion soft
+cap near 660. These are different observations, not a guaranteed learning
+rate. See the [baseline and weapon comparison](training-plan.md#defenses).
+
+### Which grounds overlap 550–800?
+
+Entries below are **reported construct species**, not a target allowlist.
+Ranges are published general teaching ranges, not safe entrance ranks or
+per-defense caps. Spawn *rates per minute* have not been established for
+any of them. A crowd size or a spell trigger is not a spawn rate.
+
+| Creature / published ranks | Attacks and crowd risk | Access from Crossing / trial decision |
+| --- | --- | --- |
+| [Ashu hhinvi, 500–700](https://elanthipedia.play.net/index.php?title=Ashu_hhinvi&oldid=591414) | Melee, blunt-shaped arms; reforms to heal and can reveal hiding. No listed spells. Up to **four** reported; one only for this trial. | [Muspar'i transport](https://elanthipedia.play.net/Travel_map): public airship from Crossing or Hvaral sand barge (passport to pass Fornsted on the overland approach). Then [Velakan Trade Road, map 46](https://elanthipedia.play.net/RanikMap46), dunes of Migen'hhs Pat'shhry. Other species on the map; exact paths, fares, account access and safe exit untested. |
+| [Salt golem, 500–700](https://elanthipedia.play.net/index.php?title=Salt_golem&oldid=553482) | Melee; neither spells nor special attacks listed. Swarm limit unknown. | [Basalt Isle, map 90f](https://elanthipedia.play.net/RanikMap90f), Qi archipelago; several other species on the island. No verified Empath approach, return transport or installed `salt_golem` zone; defer. |
+| [Crauyarin scuttler, 515–725](https://elanthipedia.play.net/index.php?title=Crauyarin_scuttler&oldid=693701) | Melee/ranged; Trabe Chalice and Crystal Dart. At **three** in the room Enrichment can make a dart lethal; maximum swarm unknown. | [Southern Trade Route, map 62](https://elanthipedia.play.net/RanikMap62), same regional map as the lachmate hunt; non-Premium listed. Exact incursion and return untested. The existing `def` profile is **not** the Ashu observer and has no per-target gate. |
+| [Fibrous clay slayer, 515–725](https://elanthipedia.play.net/index.php?title=Fibrous_clay_slayer&oldid=690489); [standard clay slayer, 625–925](https://elanthipedia.play.net/index.php?title=Clay_slayer_%28creature%29&oldid=690484); [glazed, 750–1,200](https://elanthipedia.play.net/index.php?title=Glazed_clay_slayer&oldid=690494) | Weapons, Anther's Call, area fragments that can lodge and worsen wounds, beam, multi-hit spin. Attack range and numerical swarm caps unknown. | [Siksraja region west of Langenfirth](https://elanthipedia.play.net/Siksraja), [Noladet Ala, map 147](https://elanthipedia.play.net/RanikMap147). Installed zones `clay_slayer_fibrous`, `clay_slayer`, `clay_slayer_glazed`. Same noun across tiers: do not use it to pick a room or target. Standard overlaps 700–800; glazed starts near the upper end and is not a first trial. No verified safe ingress/egress. |
+| [Andesite gargoyle, 550–850](https://elanthipedia.play.net/index.php?title=Andesite_gargoyle&oldid=668044) | Melee, no spells or special attacks listed; swarm unknown. | Taisidon quest/event only. Neither current access nor a repeatable route established; not a regular training ground. |
+
+**Source check, not route validation:** installed Lich 5.25.1 and DR-Scripts
+checked 2026-12-04; compare [pinned hunting data][hunt-zones], [combat-trainer][ct],
+and [Lich pin / installed version differences](upstream-reference.md).
+`ashu_hhinvi` contains six map rooms but the source itself says it needs a
+remap. All six have UIDs in the inspected local map. That does **not**
+verify present occupants, transport, account eligibility, or a safe room.
+
+### Running one supervised defense sample
+
+1. **In safety, before travel:** obtain separate approval. Review the
+   [Ashu overlay](../profiles/Zovos-ashu.yaml) and confirm the return route
+   and backup plan on foot at the site before exposure. Verify the existing
+   standard armor set, leather shield, and a familiar parry-capable weapon
+   are actually ready; no equipment change is part of this trial. Confirm
+   `HEALTH`, no bleeding/wounds, fresh zero shock ([diagnostic example](empath-workflows.md)),
+   full vitality, adequate stamina, mana, concentration, and `None` burden.
+   Do not bypass the existing backpack/pouch [maintenance handoff](loot-maintenance.md).
+   Stop competing automation; no Guardian, damaging reactive effect, or
+   auto-attack for this non-offensive scout. Do not disable defensive hunt
+   settings to achieve this: if the setup cannot be isolated, do not enter.
+2. **At the boundary:** scout by hand, without a hunt script. Check `LOOK`
+   and [ASSESS](https://elanthipedia.play.net/Assess_command): no other PC,
+   pet, second creature or ambiguous encounter. Confirm the *one exact*
+   ashu hhinvi by fresh `PERCEIVE <creature>`; require the named response
+   that it **lacks any life essence** ([documented responses][perceive]).
+   A living essence, twisted essence, no reply, or loss of the individual
+   means **stop**, not a second guess. Recheck `ASSESS` immediately before
+   the observation. If approach or disengagement is uncertain, leave.
+3. **After a separately approved install**, `;zovos-ashu` prints the
+   checklist; `;zovos-ashu observe` watches one creature for at most 60
+   seconds. Keep the same Parry-first defensive setup. Do **not** run
+   `hunting-buddy ashu`, `combat-trainer construct`, or `t2 ashu`. The
+   [observer](../scripts/custom/zovos-ashu.lic) reads `t2` then `ashu`;
+   the empty hunt and training lists enqueue nothing. It does not start any
+   script, change gear or stance, cast, target, attack, travel, loot, or
+   heal. Healing sets, retreat settings, and Guardian's defensive order
+   remain available to their existing workflows, not claimed by this one.
+4. **Stop on the first problem.** The observer checks a recent stream
+   prompt, unique mapped UID/title, NPC nouns **and** the [individual
+   creature roster][lich-creatures], a recent initial `ASSESS`, and cached
+   condition. It ends on a changed creature/room frame, another PC/creature
+   or script (apart from `dependency`), wound/bleeding/stun, lost vitality,
+   a lower mana/stamina/concentration reading, or a failed check. A prompt
+   is not a refresh of every cache. It cannot
+   see an unreported injury, guarantee the exit, certify gear, resources or
+   shock, or prevent an attack between polls. Stop on any warning, shock,
+   gear loss, deteriorating resources/balance, unexpected engagement,
+   disconnect, or unclear message **without waiting for it**.
+   `;kill zovos-ashu` stops only the observer. Disengage manually, verify the
+   retreat and arrival, then recheck `HEALTH` and shock. No automatic retry.
+5. **Record the result, not just elapsed time.** Note actual exposure
+   minutes, starting/ending Parry, Shield and Evasion mindstates and rank
+   percentages, stance/gear, minimum vitality, peak simultaneous creatures,
+   injuries, exit and stop reason. Compare change per exposed minute to
+   matched lachmate sessions, separating interrupted, capped and no-contact
+   windows. Do not extend a risky sample to get a positive number. Repeated
+   useful Parry/Shield gains **and** uneventful exits with no injury/shock or
+   resource failures are prerequisites for even proposing a change. Evasion
+   may need a different ground. The default does not change automatically.
+
+**Offense is a separate decision, never an observer result.** Even a
+successful sample authorizes no attacks. A later separately approved,
+attended single-target manual test would require fresh `PERCEIVE` **before
+each action** on the same unambiguously selected individual; never attack
+an implicit/next target. On any intervening change, ambiguous selector or
+unrecognized reply, do nothing. No repeats, sweeps, AoE, offensive pet
+orders, damaging triggered effects or `construct` mode. Never bypass the
+game's shock safeguard. Offline mocks verify refusal/observation only; no
+Ashu combat, survival, travel, or experience rate has been verified live.
 
 ## Guardian Spirit is a separate workflow
 
@@ -95,3 +189,5 @@ Before any live combat can be proposed, verify the character baseline and actual
 [retreat]: https://elanthipedia.play.net/Retreat_command
 [ct]: https://github.com/elanthia-online/dr-scripts/blob/3f9f78a1f35de268f808110c71dda57953e6de80/combat-trainer.lic
 [sample]: https://github.com/elanthia-online/dr-scripts/blob/3f9f78a1f35de268f808110c71dda57953e6de80/profiles/Samples/SampleEmpath-setup.yaml
+[hunt-zones]: https://github.com/elanthia-online/dr-scripts/blob/3f9f78a1f35de268f808110c71dda57953e6de80/data/base-hunting.yaml
+[lich-creatures]: https://github.com/elanthia-online/lich-5/blob/a67fe48358cfb6142a3816fd0d254aee09b0e485/lib/dragonrealms/creature.rb

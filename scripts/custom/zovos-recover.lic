@@ -1,0 +1,109 @@
+=begin
+Attended self-healing handoff, never a T2 child. ;zovos-recover check diagnoses;
+;zovos-recover once may cast one manually prepared Heal Wounds on one verified
+minor limb injury. No travel, auto-prep, retries, healme, or training restart.
+=end
+
+require File.join(SCRIPT_DIR, 'custom', 'zovos-empath-support.rb')
+
+recover = lambda do
+  mode = Script.current.vars.first.to_s
+  raise ZovosEmpath::Unsafe, 'Usage: ;zovos-recover check | once' unless %w[check once].include?(mode)
+  settings = get_settings('guild')
+  home = Room.current&.id
+  character = XMLData.name.to_s.dup
+  unless [settings.safe_room, settings.magic_training_room].include?(home) && home.is_a?(Integer)
+    raise ZovosEmpath::Unsafe, 'Not at a configured safe room or guild checkpoint. No travel attempted.'
+  end
+  if mode == 'once'
+    raise ZovosEmpath::Unsafe, 'Single-cast trial disabled until an attended rehearsal is verified.' unless settings['attended_recovery'] == true
+    raise ZovosEmpath::Unsafe, 'A previous trial is unresolved. Recover manually; then run check.' if UserVars.zovos_recovery_pending
+  end
+  guard = lambda do
+    raise ZovosEmpath::Unsafe, 'Character changed.' unless XMLData.name == character
+    ZovosEmpath.check!(home, 'zovos-recover', allow_wounds: true)
+  end
+  guard.call
+  shock = 'zovos-recover-shock'
+  Flags.add(shock, ZovosEmpath::SHOCK_WARNING)
+  before_dying { Flags.delete(shock) }
+  ready_room = lambda do
+    limit = ZovosEmpath.now + 8
+    loop do
+      guard.call
+      break if checkrt.zero?
+      raise ZovosEmpath::Unsafe, 'Roundtime did not clear.' if ZovosEmpath.now >= limit
+      pause 0.25
+    end
+  end
+
+  guard.call
+  raise ZovosEmpath::Unsafe, 'An existing or unknown spell preparation must be handled manually.' unless XMLData.prepared_spell == 'None'
+  ready_room.call
+  ZovosEmpath.verify_shock!
+  initial = ZovosEmpath.diagnosis(&ready_room)
+  guard.call
+  if initial.nil?
+    ZovosEmpath.check!(home, 'zovos-recover')
+    raise ZovosEmpath::Unsafe, 'Prepared slot did not remain clear.' unless XMLData.prepared_spell == 'None'
+    UserVars.zovos_recovery_pending = false
+    respond('[zovos-recover] Full recovery verified. No spell sent. Review before any manual restart.')
+    next
+  end
+  limb = initial.first
+  respond("[zovos-recover] One minor external #{limb} wound confirmed. T2 stays off.")
+  next if mode == 'check'
+
+  spells = DRSpells.known_spells
+  raise ZovosEmpath::Unsafe, 'Heal Wounds is not confirmed known.' unless spells.is_a?(Hash) && spells.key?('Heal Wounds')
+  raise ZovosEmpath::Unsafe, 'Mana or concentration is below 80% or unknown.' unless ZovosEmpath.resources?
+  ready_room.call
+  raise ZovosEmpath::Unsafe, 'Preparation slot changed.' unless XMLData.prepared_spell == 'None'
+  flag = 'zovos-recover-ready'
+  Flags.add(flag, /\A(?:\s|<[^>]+>)*(?:You feel fully prepared to cast your spell\.|Your spell pattern snaps into shape with little preparation!)/)
+  before_dying { Flags.delete(flag) }
+  begin
+    UserVars.zovos_recovery_pending = true
+    respond('[zovos-recover] Prepare ONLY Heal Wounds yourself at a previously proven amount now. No harness, cambrinth or other actions. Waiting up to 45 s.')
+    limit = ZovosEmpath.now + 45
+    loop do
+      guard.call
+      raise ZovosEmpath::Unsafe, 'Other spell or resources changed.' unless ['Heal Wounds', 'None'].include?(XMLData.prepared_spell) && ZovosEmpath.resources?
+      break if XMLData.prepared_spell == 'Heal Wounds' && Flags[flag] && checkcastrt.zero?
+      raise ZovosEmpath::Unsafe, 'Fully prepared Heal Wounds not confirmed in time.' if ZovosEmpath.now >= limit
+      pause 0.25
+    end
+    unless ZovosEmpath.diagnosis(&ready_room) == initial
+      raise ZovosEmpath::Unsafe, 'Wound changed before casting.'
+    end
+    ready_room.call
+    ZovosEmpath.verify_shock!
+    ready_room.call
+    mana = ZovosEmpath.capture('mana', /\AYou are (?:holding|currently holding)\b/)
+    unless mana.grep(/\AYou are (?:holding|currently holding)\b/) == ['You are holding no mana in localized streams around you.']
+      raise ZovosEmpath::Unsafe, 'Held mana was not confirmed empty.'
+    end
+    guard.call
+    unless ZovosEmpath.resources? && XMLData.prepared_spell == 'Heal Wounds' && checkrt.zero? && checkcastrt.zero?
+      raise ZovosEmpath::Unsafe, 'Casting slot, roundtime or resources changed.'
+    end
+    reply = ZovosEmpath.capture("cast #{limb} external", /\AYou gesture\.\z/)
+    unless reply.any? { |line| ["The external wounds on your #{limb} appear completely healed.", "Your #{limb} is completely healed of all external injury."].include?(line) }
+      raise ZovosEmpath::Unsafe, 'One cast sent; exact limb healing not confirmed.'
+    end
+    ready_room.call
+    ZovosEmpath.verify_shock!
+    raise ZovosEmpath::Unsafe, 'Incomplete recovery after one cast.' unless ZovosEmpath.diagnosis(&ready_room).nil?
+    guard.call
+    ZovosEmpath.check!(home, 'zovos-recover')
+    raise ZovosEmpath::Unsafe, 'Prepared slot did not clear.' unless XMLData.prepared_spell == 'None'
+    UserVars.zovos_recovery_pending = false
+    respond('[zovos-recover] One cast; full recovery verified. No training restarted.')
+  ensure
+    Flags.delete(flag)
+  end
+rescue ZovosEmpath::Unsafe => e
+  respond("[zovos-recover] Stop: #{e.message} Inspect HEALTH, shock and your preparation manually; nothing will retry or restart.")
+end
+
+recover.call

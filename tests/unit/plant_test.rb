@@ -8,6 +8,8 @@ XMLData = Struct.new(:game, :injuries).new('DR', {})
 DRStats = Struct.new(:health, :empath?).new(100, true)
 DRSkill = Struct.new(:list).new([Struct.new(:name, :exp).new('Empathy', 6)])
 DRSpells = Struct.new(:active_spells).new({})
+DRRoom = Struct.new(:npcs).new([])
+UserVars = Struct.new(:zovos_recovery_pending).new
 Room = Struct.new(:current).new(Struct.new(:id).new(5713))
 
 class Script
@@ -26,7 +28,7 @@ class PlantTest < Minitest::Test
     @profile = TrainingAudit.load_yaml(PROFILE)
     Room.current.id = 5713
     DRStats.health = 100
-    XMLData.injuries = {}
+    XMLData.injuries = { 'leftArm' => { 'wound' => 0, 'scar' => 0 } }
     DRSkill.list.first.exp = 6
     DRSpells.active_spells = {}
   end

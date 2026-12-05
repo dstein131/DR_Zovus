@@ -19,6 +19,7 @@
 *.db-wal
 *.db-shm
 *.log
+zovos-train-*.jsonl
 *.exe
 *.dll
 *.pfx

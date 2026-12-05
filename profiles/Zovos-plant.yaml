@@ -1,4 +1,4 @@
-# Community EV trial. This overlay is read by zovos-plant, not by stock plantheal.
+# Community EV trial. Read by zovos-plant and zovos-empathy, not by stock plantheal.
 # Stock plantheal selects a plant by noun and must not run in this courtyard.
 plantheal_settings:
   plant_room: 5713

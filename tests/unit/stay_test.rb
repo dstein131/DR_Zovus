@@ -2,6 +2,24 @@
 
 require 'minitest/autorun'
 require_relative '../support/lich_script'
+require_relative '../../scripts/custom/zovos-empath-support'
+
+SCRIPT_DIR = File.expand_path('../../scripts', __dir__)
+
+class Flags
+  def self.add(key, _) = (@flags ||= {})[key] = false
+  def self.delete(key) = @flags.delete(key)
+end
+
+module ZovosEmpath
+  class << self
+    attr_accessor :shock_verified
+    def check!(_room, _owner) = true
+    def verify_shock!
+      raise Unsafe, 'Current shock is nonzero or unknown.' unless shock_verified
+    end
+  end
+end
 
 # Offline: Lich, the spell-casting helpers and the clock are stand-ins.
 class Script
@@ -17,6 +35,7 @@ end
 XMLData = Struct.new(:game, :name, :prepared_spell).new('DR', 'Testname', 'None')
 DRStats = Struct.new(:health, :mana, :concentration).new(100, 100, 100)
 DRRoom = Struct.new(:npcs).new([])
+DRSpells = Struct.new(:known_spells).new({})
 
 module DRSkill
   class << self
@@ -24,6 +43,7 @@ module DRSkill
 
     def getxp(name) = xp.fetch(name)
     def getrank(name) = ranks.fetch(name, 500)
+    def find_skill(name) = xp[name]
   end
 end
 
@@ -88,6 +108,8 @@ class StayTest < Minitest::Test
     DRSkill.xp = { 'Augmentation' => 5, 'Warding' => 2, 'Utility' => 9, 'Performance' => 0 }
     DRSkill.ranks = { 'Augmentation' => 592, 'Warding' => 579, 'Utility' => 572 }
     DRCA.calls = []
+    ZovosEmpath.shock_verified = true
+    DRSpells.known_spells = SPELLS.values.to_h { |s| [s['name'], true] }
     DRCA.discern_mana = 10
     DRCA.on_cast = lambda do |spell|
       @now += 19
@@ -163,6 +185,30 @@ class StayTest < Minitest::Test
     assert_includes run_script('1 guild'), 'Not in the guild profile'
     assert_empty casts
     assert_empty @started
+  end
+
+  def test_one_targeted_magic_cast_reports_measured_rate_and_requires_observed_spell
+    @settings.magic_training_room = 851
+    assert_includes run_script('magic Augmentation'), 'Refresh Augmentation: 5->15/34 in 19.0 s; net mindstates/min 31.579.'
+    assert_equal ['Refresh'], casts
+    DRSpells.known_spells.delete('Manifest Force')
+    assert_includes run_script('magic Warding'), 'not in the observed spellbook'
+    assert_equal ['Refresh'], casts
+  end
+
+  def test_unconfirmed_shock_refuses_even_a_known_magic_trial_spell
+    @settings.magic_training_room = 851
+    ZovosEmpath.shock_verified = false
+    assert_includes run_script('magic Warding'), 'shock is nonzero or unknown'
+    assert_empty DRCA.calls
+  end
+
+  def test_resource_loss_during_preparation_aborts_before_cast
+    @settings.magic_training_room = 851
+    DRCA.on_cast = ->(_) { DRStats.concentration = 5 }
+    assert_includes run_script('magic Warding'), 'resources are not ready or unknown'
+    assert_includes output, 'Confirmed casts: none'
+    assert_equal ['release spell'], @sent
   end
 
   def test_magic_profile_stops_when_magic_goals_are_met_without_starting_music

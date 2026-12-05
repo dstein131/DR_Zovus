@@ -3,8 +3,7 @@
 # profile cannot hold. Read only by tools/training_audit.rb (`plan`, `titles`,
 # `report --policy`). Never deployed, and no Lich script reads it.
 #
-# Nothing here is a rank. Ranks come from a snapshot (the latest complete
-# EXP ALL is 2026-12-01 17:12Z). A null value means "not yet checked in game".
+# Actual ranks come from private snapshots. A null means "not yet checked".
 schema_version: 1
 character: Zovos
 guild: Empath
@@ -35,6 +34,7 @@ circle:
       ranks: 847
       verified: false
       source: "circlecheck.lic Empath table; EXP CIRCLE 2026-12-01 (Empathy only)"
+      next_circle_ranks: 854
 
 defenses:
   priority: Parry Ability

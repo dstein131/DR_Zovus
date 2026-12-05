@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=none
+# Experimental. Only ;zovos-ashu observe reads this with the t2 settings.
+# Do not pass this suffix to hunting-buddy, combat-trainer or T2. No hunt is
+# queued: construct mode authorizes offense without checking the individual.
+hunting_info: []
+training_list: []
+weapon_training: {}
+offensive_spells: []
+training_abilities: {}
+combat_spell_training: {}
+sell_loot_skip_bank: true
+loot_bodies: false
+
+zovos_ashu_trial:
+  zone: ashu_hhinvi
+  observe_seconds: 60

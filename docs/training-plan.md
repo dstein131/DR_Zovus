@@ -40,6 +40,144 @@ Treat options in this order: (1) stop if safety or state is uncertain; (2) selec
 
 Begin with manual selection. Revisit `t2` only after at least two individually proven activities need start thresholds and safe transitions; audit `training_list`, the startup and shutdown hooks, and child ownership first. `training-manager` already joins town and hunt routines but can broaden side effects. Do not add a competing scheduler unless a specific requirement remains unmet by upstream configuration.
 
+## December 4 operating plan: what the 43 blocks actually showed
+
+The corrected offline report reads **43 records, none rejected**. The earlier
+327.1-minute subtotal excluded a maintenance-ending hunt and a blocked start.
+The observed totals are **401.1 minutes in blocks**, 181.0 with combat-trainer
+running, 62.3 with go2 running, and 3.1 between nearby blocks. These are
+sampled script runtimes, not proof of fighting every second or a complete
+accounting of play. Manual maintenance outside a measured session has no
+duration in this log. Only 1/10 main hunt decisions ended normally; the five
+generic wrapper terminations do **not** identify who stopped them.
+New hunt samples distinguish trainer uptime from fresh `ASSESS` evidence
+that a creature is targeting Zovos. This is sampled contact, not a count
+of attacks. No game command is sent to fill a gap in telemetry. The original
+43 records have no such field; their active engagement time is unknown.
+
+1. **Restore productive time, not longer sessions.** Resolve the backpack
+   backlog, gem routing and condition first. See the [loot workflow](loot-maintenance.md),
+   [Empath workflows](empath-workflows.md) and [construct trial](combat-empath.md).
+   Keep the default two lachmate legs for weapons. The recorded Parry,
+   Shield and Evasion rank changes (+0.39, +0.10, +0.01 in 4.05 hours of
+   blocks that included combat) justify a separate defense trial, not an
+   automatic move to more dangerous opponents.
+2. **Empathy is the near-term advancement goal.** The last recorded rank in
+   these blocks was 842.87: **4.13 ranks to 847**, **11.13 to 854**. Verify
+   with `EXP EMPATHY` and `EXP CIRCLE`. Five completed health walks learned:
+   16 peak mindstates over 19.7 minutes (~0.81/min); all five also raised
+   Attunement. The separate power walk taught one state in 64 seconds. Keep
+   health walking as a supplement and remove the redundant scheduled walk,
+   not its underlying upstream trainer. Compare attended patient and plant
+   work at comparable starting mindstates; no measured winner for Zovos yet.
+3. **Test harder magic without altering combat protection.** The December 4
+   `SPELLS` listing confirms Vigor, Tranquility, Gift of Life, Iron
+   Constitution, Lay Ward, Refresh, Manifest Force and Blood Staunching.
+   December 3 trainer output includes successful preps at 17, cambrinth
+   charges and discharges, MAF replacing its active protection, and Refresh
+   being rejected in favor of a stronger existing effect. For 16 attempts
+   per spell, the trainer reported 0 or 1 gain per MAF/Refresh attempt,
+   versus up to 2 for BS. The block-level peak rates were **0.057/min**
+   Warding and Augmentation, **0.478/min** Utility. These are different
+   measurements: a short-lived +1 repeated several times is not +several
+   states above the start. Not evidence of a blanket casting failure, an
+   exact effective mana total, or that blindly increasing mana will help.
+
+   Trial [Vigor](https://elanthipedia.play.net/Vigor) and
+   [Tranquility](https://elanthipedia.play.net/Tranquility) (intermediate,
+   listed 80-800), rather than [Gift of Life](https://elanthipedia.play.net/Gift_of_Life)
+   or [Iron Constitution](https://elanthipedia.play.net/Iron_Constitution)
+   (basic, listed 10-600). Tranquility can teach both Warding and
+   Augmentation; the installed spell map lists Warding. Only
+   [the stationary magic suffix](../profiles/Zovos-magic.yaml) changes.
+   Shared town spells, combat spells, Utility and the Rage tattoo are unchanged.
+   The private Dec 4 spellbook inventory preserves all 33 names from six
+   observed chapters under `character\snapshots`, not the game transcript.
+
+   In clear room 851, healthy, unshocked, empty cast slot, no patient, other
+   caster or combat scripts, run `SPELLS`, `PERCEIVE SELF`, `DISCERN VIGOR`
+   and `DISCERN TRANQUILITY`. The trial also requires the positively
+   identified cassava root to give the zero-shock diagnostic; unknown stops
+   before a cast. Verify mana, cambrinth, intended self target,
+   and whether a stronger version is already active. Try **one**:
+   `,zovos-stay magic Augmentation` or `,zovos-stay magic Warding`.
+   Use `,zovos-stay magic Utility` as the BS control. Check the actual game
+   reply, skill and remaining resources. `,kill zovos-stay` cancels; do not
+   retry a fizzle, backfire or ambiguous outcome. Compare repeated *separate*
+   trials from similar low starting states and the same observation window;
+   immediate net states/minute can miss a delayed pulse. Only promote a
+   candidate to shared training after it beats baseline without displacing
+   needed protection or costing unsustainable mana.
+4. **Outdoorsmanship:** room 851 produced both successful `collect rock
+   practice` responses and repeated explicit futility messages. More
+   attempts in a depleted room are not the fix. The wrapper now ends that
+   block on the verified reply without moving rooms. Keep the successful
+   route, ten-attempt cap and normal cooldown; do not remove the backoff.
+5. **TDPs and Engineering:** in the latest *complete* existing `EXP ALL`
+   available for import (Dec 2; not today's state), the lowest counted skills
+   were Small Blunt 531 (Weapon), Light Armor 609 (Armor), Warding 579,
+   Stealth 583 and Engineering 503. Empathy alone feeds Guild. These counts
+   use the [pool model](../tools/data/tdp-assumptions.yaml) reconciled with
+   `TDP INFO`: 2/2/6/5/5 for Armor/Weapon/Magic/Survival/Lore; a new whole
+   average adds its rank to the pool, and 200 points pay 11/11/10/10/10,
+   or 1 for Guild. Compare live `TDP INFO`, especially at rank ties; never
+   infer pool membership from an incomplete block log.
+
+   **Engineering trial, not a scheduled shopping trip:** run `INVENTORY
+   LIST`, `EXP ENGINEERING` and `READ MY <identified instruction book>` in
+   safety. Identify a recipe that teaches, the owned tool for each step, the
+   material and expendable quantity. No such complete kit was verified in
+   Zovos's records; nearby crafters' tools are not his. Once consumption is
+   approved, make **one** ordinary item using the book instructions. Record
+   starting/peak/ending ranks and mindstate, minutes and material cost.
+   `,zovos-empathy craft 300` observes up to five minutes without crafting;
+   `,send to zovos-empathy done` marks the end of the single verified
+   manual craft. Use `,zovos-empathy workorder 600` for a comparable manual
+   order window; it cannot commission, buy, bundle or turn in anything.
+   An ordinary craft avoids order travel, bundling, quality rejects and
+   deadlines. Compare a single approved order only if there is also a
+   logbook, suitable society and budget for replacements. Installed
+   `workorders carving`/`shaping`/`tinkering` can travel, buy supplies and
+   hand over items; **do not start these to discover equipment**. Prefer
+   ordinary crafting unless the measured return including travel, cost and
+   payout justifies the order. No speculative tools or purchases configured.
+
+### Reproduce the private comparison
+
+`blocks` reads `lichDataDir` and `characterName` from the ignored local
+environment config, **not** `lichRoot\data`. Confirm the active directory
+with `,e echo DATA_DIR` during an attended session. Pass `--log` to analyze
+a frozen copy instead. Keep only sanitized snapshots under `character\snapshots`
+and any local inputs under `.local`; never publish game logs.
+
+```powershell
+$ruby = (Get-Content config\environment.local.json | ConvertFrom-Json).rubyExecutable
+& $ruby tools\training_audit.rb blocks
+& $ruby tools\training_audit.rb blocks --log .local\zovos-train-Zovos.jsonl
+& $ruby tools\training_audit.rb blocks --log .local\zovos-train-Zovos.jsonl --snapshot character\snapshots\2026-12-02-Zovos.yaml --policy profiles\policy\Zovos-training.yaml
+```
+
+For the next **fresh** snapshot, in a safe room record the UTC capture time
+and manually issue `EXP ALL`. Save only that reply to `.local\exp-all.txt`.
+The imported Dec 2 observation has no exact timestamp; do not invent one.
+For time-based rates, collect two independently timestamped snapshots.
+
+```powershell
+# Set $capturedUtc to the actual ISO UTC capture time, not the analysis time.
+& $ruby tools\training_audit.rb import --character Zovos --exp-all .local\exp-all.txt --captured-utc $capturedUtc --output character\snapshots\after.yaml
+& $ruby tools\training_audit.rb report --before character\snapshots\2026-12-02-Zovos.yaml --after character\snapshots\after.yaml --profile profiles\Zovos-setup.yaml --profile profiles\Zovos-t2.yaml --policy profiles\policy\Zovos-training.yaml
+```
+
+### Implementation map
+
+| Change | Files to review |
+| --- | --- |
+| Backpack handoff, pinned-ID box pass, pouch routing and cash limits | [Loot entry point](../scripts/custom/zovos-loot.lic), [box checks](../scripts/custom/zovos-loot-box.rb), [loot support](../scripts/custom/zovos-loot-support.rb), [loot regressions](../tests/unit/loot_test.rb), [operator commands](loot-maintenance.md) |
+| Safe checkpoints, self-healing and measured manual methods | [Recovery](../scripts/custom/zovos-recover.lic), [shared condition checks](../scripts/custom/zovos-empath-support.rb), [method observer](../scripts/custom/zovos-empathy.lic), [plant preflight](../scripts/custom/zovos-plant.lic), [guild](../profiles/Zovos-guild.yaml) and [plant](../profiles/Zovos-plant.yaml) settings, [attended procedure](empath-workflows.md) |
+| Hunting and town training | [Ashu overlay](../profiles/Zovos-ashu.yaml) and [observer](../scripts/custom/zovos-ashu.lic), [construct comparison](combat-empath.md), [stationary magic overlay](../profiles/Zovos-magic.yaml) and [one-cast wrapper](../scripts/custom/zovos-stay.lic), [T2 schedule](../profiles/Zovos-t2.yaml), [block monitor](../scripts/custom/zovos-train.lic) and [stop command](../scripts/custom/zovos-stop.lic) |
+| Runtime audit, circle and TDP comparison | [Private log writer](../scripts/custom/zovos-block-record.rb), [CLI](../tools/training_audit.rb), [audit model](../tools/lib/training_audit.rb), [block report](../tools/lib/training_audit/block_log.rb), [policy report](../tools/lib/training_audit/policy.rb), [Zovos goals](../profiles/policy/Zovos-training.yaml) |
+| Packaging and verification | [Future deployment manifest](../tools/lib/deploy.rb), [private-data exclusions](../.gitignore), [offline regression suites](../tests/unit), [live checklist](live-validation.md). The backpack census was already committed as `1ea41b2`; subsequent changes require separate approval to deploy. |
+
 ## Zovos: priorities (2026-12-03)
 
 From the 17:12Z ranks of 2026-12-01, the [policy file](../profiles/policy/Zovos-training.yaml)
@@ -148,7 +286,7 @@ weapon skills are at 32 or higher. Each hunt uses the same worn gear,
 route from Crossing uses Alfren's Ferry; keep fare on hand.
 
 The Empathy walk has a 30-minute cooldown. Other town trainers (magic,
-Athletics, Locksmithing, First Aid, Scholarship, Appraisal, Attunement,
+Athletics, Locksmithing, First Aid, Scholarship, Appraisal and
 Outdoorsmanship) have 60-minute cooldowns and yield to older due town
 blocks. The fallback hunt can use otherwise idle time, but the wrapper
 skips already-full hunts and paces blocked or unproductive ones. Stealth

@@ -1,19 +1,19 @@
 # Attended loot, lockbox, and cash maintenance
 
-Nothing in this workflow authorizes unattended play, hands-free trap clearing,
+Nothing in this workflow authorizes unattended play, batch trap clearing,
 automatic sales, or resumption after a stop. Do not start it during another
 training, healing, casting, or travel script.
 
 ## What changed and why
 
-The local managed install and repository were inspected against Lich 5.25.1.
-No current training-summary file was found under the installed data root; the
-reported backlog and balances are not a measured live baseline.
+The backpack census was field-checked; the new box and pouch commands have
+**offline tests, not in-game validation**. An earlier report counted **35**
+boxes in the fae-woven backpack at **Light Burden**; run a fresh report.
 
 | Area | Effective behavior before | Effective behavior with this change |
 |---|---|---|
 | Combat loot | Both T2 lachmate legs pick up treasure. `box_loot_limit: 0` prevents pickup of recognized boxes; the existing backlog is not proof that these legs keep adding to it. The defensive trial does not loot. | Same. Both T2 legs now use upstream `stop_on_encumbrance: 2` (Somewhat Burdened or worse). |
-| Box handling | Shared `pick_live_boxes: false` runs reusable training boxes only. | Same. `,zovos-loot` and the T2 wrapper count the fae-woven silk backpack only. The wrapper stops for a maintenance handoff at 10 boxes, reports priority at 15 and maximum at 20. No box is opened or discarded by the guard. |
+| Box handling | Shared `pick_live_boxes: false` runs reusable training boxes only. | T2 still counts only the backpack, handing off at 10/15/20. The **separate**, operator-started `,zovos-loot box process ID` can disarm, pick and open one eligible held box. Neither path discards anything. |
 | Sales | T2 does not schedule sales; the shared `,sell-loot` is a separate manual start. Its selector is `my gem pouch`, not a confirmed unique purple pouch. | Automatic sales remain off. Use one isolated, positively identified pouch for sales; handle ambiguous, tied or collectible pouches by hand. |
 | Bank | T2's `sell_loot_skip_bank: true` suppresses pre-hunt `restock`. Manual `,sell-loot` permits personal local banking with a three-silver reserve, no exchange. | `,zovos-loot` reports all three currencies. An explicit `,zovos-loot deposit ...` sends one exact teller deposit, preserves a configured currency-specific reserve, and verifies the receipt and on-hand delta. No exchange or withdrawal. |
 | Encumbrance | No profile guard or before/after record. | Read-only checks before the T2 hunt block and after a confirmed safe return. Light Burden defaults to a handoff at those checkpoints. A recognized full/tie-required pouch requests the normal hunt stop. |
@@ -51,26 +51,72 @@ upstream calls those hooks on some skipped or bleeding hunts.
    future manual pickup, `STORE BOXES IN MY <verified worn bag>` sets the
    in-game route. Verify with `STORE BOXES` and a single attended `STOW BOX`.
    This does not turn on combat pickup.
-4. For each positively identified hunting box, use `GET MY <exact box>
-   FROM MY <verified bag>`, `DISARM MY <held box> IDENTIFY`, then
-   `DISARM MY <held box> CAREFUL` only if you recognize the trap and it is
-   comfortably within skill. Identify the lock with `PICK MY <held box>
-   IDENTIFY`, and `PICK MY <held box> CAREFUL` only after a clear trap result
-   and safe lock difficulty. Re-identify if the game signals another trap
-   or lock. On difficulty, ambiguity, a missing pick or failure, set the
-   exact box aside **intact**; do not loop or skip identification. If a trap
-   injures you, stop handling boxes and heal in safety. Use `OPEN MY <held
-   box>` and `LOOK IN MY <held box>`; retrieve verified coins and gems
-   individually, and protect everything else. Dispose of a box manually
-   only after a fresh `LOOK IN` positively confirms it is empty and you
-   approve disposal. In deliberate clearance mindlock is not a reason to
-   leave a **safe** box unopened; in training only, use `,locksmithing once`
-   for the reusable trainer when no live boxes need attention.
+4. Use the **one-box pass** below. Mindlock is not a reason to skip a safe
+   backlog box. Keep the reusable trainer separate (`,locksmithing once`).
 5. Re-run `,zovos-loot` after the batch. Compare starting and ending
    count, burden and cash; note skipped boxes and their reasons. Clear
    enough boxes or isolate them safely before any restart. Use `,kill
    zovos-loot` to cancel a check; if a deposit was already sent, verify
    `BALANCE` and `WEALTH` before any other transaction.
+
+### One-box pass (no disposal)
+
+| Command | What you authorize |
+|---|---|
+| `,zovos-loot box` | Verify the right-hand box against fresh `GLANCE`; show its current numeric ID. No trap action. |
+| `,zovos-loot box identify 41` | Optional: identify a trap **once** on held ID 41, not disarm it. Identification itself carries risk. |
+| `,zovos-loot box process 41` | Approve this box only: identify; at most one careful disarm of an eligible trap; wait for your pick; freshly check trap and lock; at most one careful pick; verify clearance before opening; inspect contents and stop. |
+| `,zovos-loot box inspect 41` | One `LOOK IN` on that held ID. Does **not** open the box or infer empty from a failure. |
+
+Replace `41` with the **current** ID, without `#`. In the configured
+`safe_room`, alone, healthy, visible and standing, take **one** hunting box
+from the verified backpack into the **right** hand. Use `INV SEARCH <box
+noun>` and the exact direct-child item link to distinguish duplicates;
+never choose a box from the ground, a trainer, or the portal. Leave the
+left hand empty. Check `GLANCE` and `,zovos-loot box` against the item you
+selected. Have a confirmed diagnostic [cassava root][root], a usable
+loose lockpick and a clear room **before** authorizing `process`. Neither
+the source census nor the material/noun alone establishes provenance.
+
+When prompted, keep the same box in the right hand and put **one known
+loose lockpick** in the left within 20 seconds. If your verified ring is
+the source, [PULL MY <exact ring>][ring] by hand; verify the pick, or let
+the wait expire. The script neither sorts nor refills a ring. `WITH
+LOCKPICK` means use the held pick rather than silently selecting a belt
+ring. A fresh `GLANCE`, unchanged IDs, another zero-shock check and positive
+trap clearance are required after the handoff. No command is retried.
+If a box, pick, diagnostic root, room, health, connection or reply changes
+unexpectedly, the pass stops in place. `,kill zovos-loot` cancels; inspect
+the actual hands and box before deciding anything else. It never tries to
+return equipment, heal, resume, or pick up the next box on exit.
+
+Only **laughing gas, frog rune and shadowling** in the **two easiest**
+documented difficulty bands can trigger a careful disarm. The configured
+`pick.trap_blacklist` still applies. Even these traps can affect the
+character; no box is risk-free. Injurious, unknown, hard, or extra
+mechanisms are **not** an invitation to retry. Already-disarmed needle
+and acid descriptions are also recognized; active poison or acid is
+not. A box with another trap or lock is left intact for another decision.
+Take a rejected box to a trusted locksmith, rather than weakening the
+checks for the entire backlog.
+
+`LOOK IN #id` must give the game's explicit unfiltered empty reply or a
+contents line for this box. **The script removes and discards nothing, even
+when empty.** With an open box, take only identified coins/gems you approve,
+one stack/item at a time. Confirm the cash change with `WEALTH`, and gem
+placement in the intended untied pouch. Protect rare items and keep unknown
+items inside. Use `box inspect ID` again after unloading. Keep the box;
+any eventual disposal is a separate manual decision after fresh proof of
+emptiness. Never treat a filtered `RUMMAGE /G` or an empty hand as proof.
+
+**What remains unverified:** actual held IDs/short names and root on this
+client; full trap/lock/RT wording and `#id` targeting for each verb; pick
+handoff; room hazards; the first open and empty/nonempty replies. Do a
+single attended trial. If a documented line comes with an unrecognized
+prefix, extra appraisal number or additional text, the pass may stop.
+Record **only the sanitized unfamiliar reply and the stage** to extend the
+allowlist. Never promote a timeout, `Roundtime`, or missing identity to
+success. This is separate from the already field-tested backpack census.
 
 The installed `pick` takes `source=<container>` and `all` (ignore mindlock)
 and uses `pick.picking_box_sources` or `picking_box_source` without a CLI
@@ -87,30 +133,71 @@ looting to disposal without a fresh confirmed empty check. Do not use
 
 ## Sell first, then bank
 
-- Inspect the worn pouch with `LOOK IN MY <unique pouch>` and
-  `RUMMAGE /G MY <unique pouch>`. `STORE LIST` and `STORE GEMS` inspect the
-  routing; manually set `STORE GEMS IN MY <unique worn pouch>` only after
-  confirming identity and room for ordinary gems. Multiple purple pouches
-  are not interchangeable. Do not configure `purple pouch` as a reusable
-  seller selector. Do not sell unknown gems or pouches. At a full/ambiguous
-  pouch, stop and replace it by hand with a positively identified empty
-  one, keeping the old one until it can be inspected. Do not auto-tie,
-  auto-buy or empty a nested container.
+- **Observed blocker:** `STORE GEMS` named `a purple gem pouch`; `LOOK MY
+  PURPLE POUCH` said it **has been tied off** and `RUMMAGE /G` refused
+  because it was closed. The seller's `my gem pouch` did not resolve.
+  Tying is irreversible: individual gems cannot be recovered. A tied pouch
+  may still accept gems; a storage route does not prove it is a usable
+  empty, untied pouch. Do not `OPEN`, `UNTIE`, `COMBINE` or add gems to
+  this pouch as a workaround.
+- **New route:** inspect `STORE LIST` (including a potentially overriding
+  CUSTOM route) and verify one differently named **worn, untied, open,
+  empty** pouch. Manually approve `STORE GEMS IN MY <unique worn pouch>`;
+  recheck `STORE GEMS`, then run `,zovos-loot pouch`. This read-only check
+  joins the reported name to one fresh worn `INV SEARCH POUCH` row and its
+  numeric link, inspects that exact object's exterior and `LOOK IN #id`.
+  Duplicate names, missing links, tied/closed or unknown replies are
+  blockers. Do not assume the verified ordinary-pouch exterior text applies
+  to custom/lockable pouches. **Then test one inexpensive gem manually:**
+  `STOW MY <exact held gem>`; verify that exact gem in `RUMMAGE /G MY
+  <unique pouch>` and that the hand cleared. Do not run the empty-pouch
+  check as a fullness meter afterward. [STORE][store] applies to STOW; the
+  combat trainer ordinarily stows by item, but loot-special rules can
+  choose another bag. The seller uses separate adjective/noun settings.
+  The trainer can try to tie or drop a gem after a refusal; a T2 handoff
+  does not rewind that action. Change and test the route **before** hunting.
 - For maximum control in Crossing, sell ordinary gems individually to the
   confirmed gem buyer: `GET MY <exact gem> FROM MY <unique untied sale pouch>`
   then `SELL MY <held gem> TO <verified buyer>`. Confirm each sale. If the
-  buyer is missing or a reply is unexpected, keep the loot and stop. If
-  you **explicitly approve all the contents for sale**, the existing
-  `,sell-loot` (or `,sell-loot 3 silver`) is available after verifying that
-  `my gem pouch` unambiguously selects that one sale pouch. It selects by
-  noun, can travel, and uses `DEPOSIT ALL` then withdrawal for its reserve;
-  prefer manual sales and a guarded exact deposit if short on cash or unsure
-  about the bank. The existing profile opts out of bundles and exchange. No
+  buyer is missing or a reply is unexpected, keep the loot and stop.
+  `,sell-loot` is **not** a one-pouch or one-gem approval: it selects by
+  noun, can travel, and can use `DEPOSIT ALL` then withdrawal for its reserve.
+  Prefer manual sales and a guarded exact deposit. The existing profile
+  opts out of bundles and exchange. No
   new bundle, metal, runestone, trap or kiosk seller is configured. Stored
   tied-pouch handling in `sell-loot` belongs to the separate trader/kiosk
   path, which can empty or discard pouches and is **not** enabled here.
-  Leave tied, protected and collectible pouches alone until their exact
-  contents and a sale preserving what you want to keep are verified.
+  Do not run either the bulk seller or `sell-pouches` for this tied pouch.
+- **Regular gem shop, trusted Trader:** agree on this one pouch, minimum
+  price, tip and return of the pouch/proceeds **before** the transfer.
+  Hold only the identified tied pouch, verify the Trader by name, and only
+  on approval use `GIVE MY <unique pouch> TO <TraderName>`. Verify the
+  offer; it can be `CANCEL`led before `ACCEPT` (30 seconds). Once accepted
+  the Trader controls it. Have them appraise (`APPRAISE MY POUCH QUICK` is
+  an estimate, not a quote; don't force open a tied pouch) and agree terms
+  before they use `SELL POUCH` at the confirmed gem buyer; unlike a kiosk there
+  is **no guaranteed confirm prompt**. Verify the proceeds in the agreed
+  currency and returned pouch, not just a chat message. If no trusted
+  Trader or acceptable terms, retain it. See [gem pouch][gem], [GIVE][give],
+  and the [pinned seller command][seller].
+- **Funded Trader kiosk (not the gem-shop clerk):** verify the exact
+  crystalline kiosk in the room, use `STUDY KIOSK` for markup/markdown,
+  and isolate the tied pouch in your right hand. With multiple kiosks use
+  the confirmed ordinal consistently (`STUDY SECOND KIOSK`, `GIVE SECOND
+  KIOSK`), or stop. **`GIVE KIOSK` once requests the quote.** Read the
+  offer, including partial quantity/value; kiosks settle in **Kronars**
+  regardless of province. Only to accept this exact price and item repeat
+  the *same* `GIVE` within **10 seconds**; otherwise let it expire. No new
+  offer on ambiguous output. Check the payout, `WEALTH`, and handback:
+  “now lighter” means **partial**, not empty. Keep it if dry, refused,
+  expired, partial or unclear. No unattended second GIVE. See [Prosperity
+  in Absentia][kiosk] and [pinned kiosk implementation][sell-loot].
+- A **financeable gem shop** is a separate third option. At a listed shop
+  (e.g. Rossman's Landing), `ASK APPRAISER ABOUT FUNDING`; only if funded
+  and you approve an outright sale of the sole identified held pouch,
+  use `SELL POUCH` at the buyer. Confirm payout and pouch. Do **not** use
+  `GIVE KIOSK` at a clerk or assume a financed shop in Crossing. No local
+  buyer availability or quote has been field-verified. See [financing][].
 - Run `,zovos-loot` again after sales. At a verified, attended personal
   teller (Crossing **1900** for Kronars, Riverhaven **7953** for Lirums, or
   Shard **19276** for Dokoras, from installed town data), use, for example,
@@ -184,6 +271,44 @@ cutoff. No new settings or state are written in game by this change.
 previous managed files after deployment; do not revert unrelated work.
 `loot_maintenance` is read by this project, not by upstream `validate`.
 
+## Evidence and private timing
+
+Each valid standalone invocation on a DR character records its **observed
+script runtime only** (`maintenance_session`, `duration_s`, `maintenance_s`,
+operation and stop reason) in the bounded private `zovos-train-<Name>.jsonl`
+when Lich `DATA_DIR` is available. No item IDs, raw responses, amounts or
+inventory are recorded. This is not total time spent selling through a
+Trader or doing manual work between invocations, or proof of success.
+
+Compared installed Lich **5.25.1** and local scripts with the repository's
+[pinned sources](upstream-reference.md): [pick stages and unsafe disposal][pick],
+[picking outcomes][picking], [single-send capture][capture],
+[inventory search and placement freshness][inv-parser], [trainer STOW][trainer],
+[GLANCE][glance], [LOOK IN][look], [lock difficulty and trap descriptions][locks],
+[PICK/held pick syntax][pick-command], and [complete cleared-trap wording][clear].
+The installed `sell-loot` has additional ID-based pouch selection and
+partial-handback handling beyond the pin; **neither version** is used by
+maintenance. These references and offline mocks are not an attended field test.
+
+[pick]: https://github.com/elanthia-online/dr-scripts/blob/3f9f78a1f35de268f808110c71dda57953e6de80/pick.lic
+[picking]: https://github.com/elanthia-online/dr-scripts/blob/3f9f78a1f35de268f808110c71dda57953e6de80/data/base-picking.yaml
+[capture]: https://github.com/elanthia-online/lich-5/blob/a67fe48358cfb6142a3816fd0d254aee09b0e485/lib/util/util.rb
+[inv-parser]: https://github.com/elanthia-online/lich-5/blob/a67fe48358cfb6142a3816fd0d254aee09b0e485/lib/dragonrealms/drinfomon/drparser.rb
+[trainer]: https://github.com/elanthia-online/dr-scripts/blob/3f9f78a1f35de268f808110c71dda57953e6de80/combat-trainer.lic
+[sell-loot]: https://github.com/elanthia-online/dr-scripts/blob/3f9f78a1f35de268f808110c71dda57953e6de80/sell-loot.lic
+[seller]: https://github.com/elanthia-online/dr-scripts/blob/3f9f78a1f35de268f808110c71dda57953e6de80/sell-pouches.lic
+[root]: https://elanthipedia.play.net/Item:Gnarled_cassava_root
+[ring]: https://elanthipedia.play.net/Lockpick_rings
+[glance]: https://elanthipedia.play.net/Glance_command
+[look]: https://elanthipedia.play.net/Look_command
+[locks]: https://elanthipedia.play.net/Locksmithing_skill
+[pick-command]: https://elanthipedia.play.net/Pick_command
+[clear]: https://github.com/Tirost/DR-Genie-Scripts/blob/9170fd2a07138316e67265f39780fa81c9c805c7/disarm.cmd
+[gem]: https://elanthipedia.play.net/Gem_pouch
+[store]: https://elanthipedia.play.net/Store_command
+[give]: https://elanthipedia.play.net/Give_command
+[kiosk]: https://elanthipedia.play.net/Prosperity_in_Absentia#NOTES
+[financing]: https://elanthipedia.play.net/Shop_financing#Financeable_gem_shops
 [Ease Burden]: https://elanthipedia.play.net/Ease_Burden
 [Vigor]: https://elanthipedia.play.net/Vigor
 [sungold eddy]: https://elanthipedia.play.net/Item:Effervescent_eddy_of_honey-hued_light_captured_by_a_sungold_frame

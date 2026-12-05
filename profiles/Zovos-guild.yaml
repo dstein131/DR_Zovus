@@ -1,3 +1,8 @@
 # Stationary trial in the Crossing Empaths' Guild, Courtyard Garden.
 # zovos-stay must already be in this room; this is not a travel destination.
 magic_training_room: 5713
+
+# Project-only attended settings. These do not configure stock healer or T2.
+patient_empathy_threshold: 24
+# Enable only after proving the exact diagnostic root, replies and one HW cast.
+attended_recovery: false

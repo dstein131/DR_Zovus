@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
 require 'minitest/autorun'
+require 'tmpdir'
 require_relative '../../tools/lib/training_audit'
+require_relative '../../scripts/custom/zovos-block-record'
 
 # Offline tests of the block-log summary, with a synthetic log.
 class BlockLogTest < Minitest::Test
@@ -76,5 +78,57 @@ class BlockLogTest < Minitest::Test
     assert_includes text, '| 2026-01-01T14:00:00Z | Weapons | interrupted | learned | zovos-train was stopped | 600 |'
     assert_includes text, '- line 11: unknown result "exploded"'
     assert_includes TrainingAudit::BlockLog.parse('').to_markdown, 'No blocks recorded.'
+  end
+
+  def test_maintenance_results_are_not_misses_or_normal_completions
+    data = [
+      { result: 'blocked_maintenance', stop_reason: 'Light Burden' },
+      { result: 'maintenance_due', stop_reason: 'pouch full', duration_s: 900, combat_s: 600, travel_s: 200 },
+      { result: 'manual_stop', stop_reason: 'operator requested' },
+      { result: 'failed_to_start', stop_reason: 'child missing' },
+      { result: 'maintenance_session', label: 'Loot', maintenance_s: 90, duration_s: 90 }
+    ]
+    report = TrainingAudit::BlockLog.parse(data.map { |d| { label: 'Weapons' }.merge(d).to_json }.join("\n"))
+    assert_empty report.rejected
+    assert_equal [false, false], report.records.first(2).map(&:miss?)
+    assert_includes report.to_markdown, 'Weapons: 0/4 (0.0%)'
+    assert_includes report.to_markdown, 'Measured maintenance: 1.5 minutes'
+    assert_includes report.to_markdown, 'runtime failure/timeout: child missing (1x)'
+    assert_includes report.to_markdown, 'operator requested: operator requested (1x)'
+  end
+
+  def test_goals_use_latest_identified_observation_not_a_partial_log_for_pool_membership
+    dir = File.dirname(FIXTURE)
+    snap = TrainingAudit::Snapshot.load(File.join(dir, 'snapshot_after.yaml'))
+    options = { snapshot: snap, policy: TrainingAudit::Policy.load(File.join(dir, 'policy_synthetic.yaml')),
+                tdp: TrainingAudit::TdpModel.load(File.expand_path('../../tools/data/tdp-assumptions.yaml', __dir__)),
+                trainers: TrainingAudit::TrainerMap.load(File.expand_path('../../tools/data/skill-trainers.yaml', __dir__)) }
+    # Use a late sample crossing a whole rank, with an earlier sample last in file.
+    row = { label: 'Walk', character: 'Testname', result: 'completed', duration_s: 60 }
+    sample = ->(time, percent) { row.merge(started_utc: time, skills: { 'Empathy' => { after: [248, percent, 2] } }).to_json }
+    two = TrainingAudit::BlockLog.parse([sample.call('2026-01-01T12:02:00Z', 90), sample.call('2026-01-01T12:00:00Z', 8)].join("\n"))
+    text = two.goals_markdown(**options)
+    assert_includes text, '| 43 | Empathy | 248.9 | 2026-01-01T12:03:00Z | 1.1 |'
+    assert_includes text, 'Contributors unknown'
+    assert_raises(TrainingAudit::Error) { log.goals_markdown(**options) } # fixture also has an unidentified entry
+  end
+
+  def test_shared_writer_preserves_newest_complete_lines_when_compacting
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, 'synthetic.jsonl')
+      File.open(path, 'w') { |f| 502.times { |i| f.puts({ id: i, payload: 'x' * 2048 }.to_json) } }
+      ZovosBlockRecord.append(path, { id: 502, result: 'maintenance_session' })
+      ids = File.readlines(path).map { |line| JSON.parse(line).fetch('id') }
+      assert_equal (3..502).to_a, ids
+    end
+  end
+
+  def test_rates_exclude_unobserved_time_and_unknown_duration_without_discarding_known_rank_gains
+    row = { label: 'Probe', result: 'completed', skills: { 'Warding' => { before: [1, 20, 2], after: [1, 30, 4] } } }
+    rows = [row.merge(duration_s: 60, engaged_s: 5), row, row.merge(duration_s: 600, skills: {})]
+    report = TrainingAudit::BlockLog.parse(rows.map(&:to_json).join("\n")).to_markdown
+    assert_includes report, '| Probe | Warding | 0.2 | 6.0 | 4 | 2.0 |'
+    assert_includes report, 'Sampled active engagement: 0.1 minutes'
+    assert_includes log.to_markdown, 'Sampled active engagement: unknown'
   end
 end

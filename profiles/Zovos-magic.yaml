@@ -1,3 +1,14 @@
 # Magic-only stationary trial at the shared profile's quiet training room.
-# Inherit training_spells and cambrinth from Zovos-setup.yaml.
+# Stationary one-cast trials only. These were present in the Dec 4 SPELLS
+# listing. Do not replace combat buffs or shared town spells before comparison.
 magic_training_room: 851
+training_spells:
+  Augmentation:
+    name: Vigor
+    use_auto_mana: true
+  Warding:
+    name: Tranquility
+    use_auto_mana: true
+  Utility:
+    name: Blood Staunching
+    use_auto_mana: true

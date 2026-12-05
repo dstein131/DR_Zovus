@@ -1,44 +1,111 @@
 =begin
-Attended loot maintenance report or one exact personal bank deposit.
+Attended loot report, one held-box stage, pouch route check, or exact deposit.
   ;zovos-loot
+  ;zovos-loot pouch
+  ;zovos-loot box
+  ;zovos-loot box identify|inspect|process <held id>
   ;zovos-loot deposit <positive amount> <platinum|gold|silver|bronze|copper>
-No movement, withdrawals, exchange, debt payment, sales, or item handling.
+No movement, disposal, transfers, sale, withdrawal, or automatic restart.
 =end
 
 require File.join(SCRIPT_DIR, 'custom', 'zovos-loot-support.rb')
+require File.join(SCRIPT_DIR, 'custom', 'zovos-loot-box.rb')
 
 maintenance = lambda do
   log = ->(message) { respond("[zovos-loot] #{message}") }
   args = Script.current.vars[0].to_s.split
   deposit = args.size == 3 && args[0] == 'deposit' && args[1].match?(/\A[1-9]\d{0,8}\z/) &&
             DRCM::DENOMINATION_VALUES.key?(args[2])
-  unless args.empty? || deposit
-    log.call('Use ;zovos-loot or ;zovos-loot deposit <positive amount> <full coin denomination>.')
+  pouch = args == ['pouch']
+  box = args == ['box'] || (args.size == 3 && args.first == 'box' && ZovosLoot::HeldBox::ID.match?(args[2]) &&
+    ZovosLoot::HeldBox::ACTIONS.include?(args[1]))
+  unless args.empty? || deposit || pouch || box
+    log.call('Use ;zovos-loot [pouch | box | box identify|inspect|process ID | deposit AMOUNT DENOMINATION].')
     next
   end
 
   settings = get_settings(['t2'])
   config = settings.loot_maintenance
-  unless config.is_a?(Hash) && XMLData.game.to_s.start_with?('DR')
-    log.call('No DragonRealms loot maintenance profile. Stopped.')
+  unless config.is_a?(Hash) && XMLData.game.to_s.start_with?('DR') && !XMLData.name.to_s.empty?
+    log.call('No active DragonRealms character or loot maintenance profile. Stopped.')
     next
   end
 
   rivals = %w[t2 training-manager zovos-train hunting-buddy combat-trainer go2 bescort locksmithing pick sell-loot restock
-              plantheal zovos-stay magic-training buff healme healer]
+              plantheal zovos-ashu zovos-plant zovos-stay zovos-recover zovos-empathy zovos-guardian magic-training buff healme healer]
+  require File.join(SCRIPT_DIR, 'custom', 'zovos-empath-support.rb') if box
   room = Room.current&.id
-  check = lambda do
+  condition = lambda do
     busy = rivals.find { |name| Script.running?(name) }
     raise ZovosLoot::Unverified, "Stop #{busy} before maintenance." if busy
-    unless room && Room.current&.id == room && DRRoom.npcs.empty? && standing? && !dead? && !stunned? &&
-           !bleeding? && !webbed? && !checkhidden && !checkinvisible && checkrt.zero? &&
-           DRStats.health == 100 && XMLData.injuries.none? { |_part, injury| injury['wound'].to_i.positive? }
+    injuries = XMLData.injuries
+    unless room && Room.current&.id == room && DRRoom.npcs == [] && standing? && !dead? && !stunned? &&
+           !bleeding? && !webbed? && !checkhidden && !checkinvisible &&
+           DRStats.health == 100 && injuries.is_a?(Hash) && !injuries.empty? &&
+           injuries.values.all? { |injury| injury.is_a?(Hash) && injury['wound'] == 0 }
       raise ZovosLoot::Unverified, 'Room or condition is unsafe or unconfirmed; stop and check HEALTH.'
     end
+    if box
+      raise ZovosLoot::Unverified, 'Box work requires the configured safe room and no other PCs.' unless room == settings.safe_room && DRRoom.pcs == []
+      begin
+        ZovosEmpath.check!(room, 'zovos-loot')
+      rescue ZovosEmpath::Unsafe => e
+        raise ZovosLoot::Unverified, e.message
+      end
+    end
   end
+  check = lambda do
+    condition.call
+    raise ZovosLoot::Unverified, 'Still in roundtime; no command.' unless checkrt.zero?
+  end
+  ready = lambda do
+    condition.call
+    waitrt?(cap: 20, interrupt: -> { condition.call; false }) unless checkrt.zero?
+    check.call
+  end
+
+  workflow = if box then ['box', args[1] || 'status'].join(' ')
+             elsif pouch then 'pouch'
+             elsif deposit then 'deposit'
+             else 'report'
+             end
+  started = Time.now
+  clock = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  outcome = 'interrupted or incomplete'
+  character = XMLData.name.to_s
 
   begin
     check.call
+    if box
+      Flags.add('zovos-loot-shock', ZovosEmpath::SHOCK_WARNING)
+      owned_flag = true
+      pick = settings.pick if args[1] == 'process'
+      if args[1] == 'process' && !(pick.is_a?(Hash) && (pick['trap_blacklist'].nil? ||
+        (pick['trap_blacklist'].is_a?(Array) && pick['trap_blacklist'].all?(String))))
+        raise ZovosLoot::Unverified, 'Installed trap blacklist cannot be verified.'
+      end
+      if args[1] == 'process'
+        data = get_data('picking')
+        picking = data.picking if data.respond_to?(:picking)
+        unless picking.is_a?(Hash) && picking['disarm_succeeded'].is_a?(Hash) &&
+               %w[trap_sprung disarm_retry disarm_identify_failed pick_retry].all? do |key|
+                 picking[key].is_a?(Array) && !picking[key].empty? && picking[key].all? { |v| v.is_a?(String) && !v.empty? }
+               end
+          raise ZovosLoot::Unverified, 'Installed trap outcome data unavailable; box not processed.'
+        end
+      end
+      result = ZovosLoot::HeldBox.new(args[1], args[2], blacklist: Array(pick && pick['trap_blacklist']),
+                                      picking: picking, guard: condition, ready: ready, log: log, sleep: ->(s) { pause s }).run
+      log.call(result)
+      outcome = 'stage returned; no further action'
+      next
+    elsif pouch
+      result = ZovosLoot.pouch_route(ready)
+      condition.call
+      log.call(result)
+      outcome = 'route inspected; no changes'
+      next
+    end
     if deposit
       town = get_data('town')
       bank = ZovosLoot::BANKS.find do |name, currency|
@@ -69,8 +136,20 @@ maintenance = lambda do
     end
     reason = ZovosLoot.maintenance_reason(config, snapshot)
     log.call(reason ? "Maintenance needed: #{reason}." : 'No configured burden/backlog threshold reached.')
+    outcome = deposit ? 'receipt and cash verified' : 'report returned'
   rescue ZovosLoot::Unverified => e
+    outcome = 'stopped at guard or unverified response'
     log.call("Stopped: #{e.message} No automatic retry or restart.")
+  ensure
+    Flags.delete('zovos-loot-shock') if owned_flag
+    if defined?(DATA_DIR) && DATA_DIR
+      begin
+        duration = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - clock).round(3)
+        ZovosLoot.record_session(DATA_DIR, character, workflow, started, duration, outcome)
+      rescue SystemCallError => e
+        log.call("Could not record maintenance time (#{e.class}).")
+      end
+    end
   end
 end
 

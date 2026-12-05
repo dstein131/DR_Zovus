@@ -21,8 +21,8 @@ class Script
   end
 end
 
-XMLData = Struct.new(:game, :name).new('DR', 'Testname')
-UserVars = Struct.new(:zovos_train, :t2_timers).new(nil, nil)
+XMLData = Struct.new(:game, :name, :injuries).new('DR', 'Testname', {})
+UserVars = Struct.new(:zovos_train, :t2_timers, :zovos_recovery_pending).new
 DRSkill = Struct.new(:list).new([])
 DRStats = Struct.new(:health).new(100)
 DRC = Struct.new(:right_hand).new(nil)
@@ -42,6 +42,10 @@ class Flags
 end
 
 module Lich
+  module DragonRealms
+    Creature = Struct.new(:in_room).new([])
+  end
+
   class Util
     class << self
       attr_accessor :burdens
@@ -96,10 +100,13 @@ class TrainTest < Minitest::Test
     Script.known = %w[attunement hunting-buddy athletics magic-training]
     Script.current.vars.clear
     XMLData.game = 'DR'
+    XMLData.injuries = { 'leftArm' => { 'wound' => 0, 'scar' => 0 } }
+    UserVars.zovos_recovery_pending = nil
     UserVars.zovos_train = nil
     UserVars.t2_timers = {}
     DRStats.health = 100
     DRC.right_hand = nil
+    Lich::DragonRealms::Creature.in_room = []
     $T2 = FakeT2.new(0)
     $HUNTING_BUDDY = nil
     skills('Empathy' => [841, 7, 0], 'Small Edged' => [519, 93, 10], 'Staves' => [495, 14, 9], 'Athletics' => [614, 31, 1],
@@ -187,6 +194,23 @@ class TrainTest < Minitest::Test
     assert_equal 'maintenance_due', record['result']
     assert_equal({ 'before' => ['None', nil], 'after' => ['Light Burden', nil] }, record['loot'])
     assert_equal 1, $T2.shutdowns
+  end
+
+  def test_records_confirmed_operator_request_only_for_current_hunt
+    child_ends_after(1, 'hunting-buddy') { $zovos_operator_stopped_hunt = $HUNTING_BUDDY = Object.new }
+    assert_equal 'manual_stop', run_line(HUNT)['result']
+    child_ends_after(1, 'hunting-buddy') { $HUNTING_BUDDY = Object.new }
+    assert_equal 'completed', run_line(HUNT)['result']
+  end
+
+  def test_depleted_collect_site_ends_only_the_current_block_without_relocating
+    Script.known << 'outdoorsmanship'
+    @tick = -> { Flags['zovos-collect-depleted'] = true }
+    record = run_script('t2 max=15 outdoorsmanship 10 skip_magic room=851')
+    assert_equal 'interrupted', record['result']
+    assert_match(/site depleted/, record['stop_reason'])
+    assert_equal ['outdoorsmanship'], @stopped
+    assert_equal 0, $T2.shutdowns
   end
 
   def test_hunt_guard_prevents_travel_when_starting_burdened_or_the_reply_is_missing
@@ -296,6 +320,11 @@ class TrainTest < Minitest::Test
       count += 1
       Script.running << 'go2' if count == 1
       Script.running.replace(%w[hunting-buddy combat-trainer]) if count == 6
+      if count == 6
+        Lich::DragonRealms::Creature.in_room = [Struct.new(:enriched_at, :target).new(Time.now, 'you')]
+      elsif count == 12
+        Lich::DragonRealms::Creature.in_room.first.enriched_at = Time.now - 30
+      end
       DRC.right_hand = nil if count == 12
       next unless count == 20
 
@@ -306,6 +335,7 @@ class TrainTest < Minitest::Test
     record = run_line(HUNT)
     assert_equal ['Weapons', ['Staves', 'Small Edged'], 'learned', 'hunt ended: duration'], record.values_at('label', 'targets', 'progress', 'stop_reason')
     assert_equal [5, 15, { 'glaes flamberge' => 5, 'empty' => 10 }], record.values_at('travel_s', 'combat_s', 'hands')
+    assert_equal 5, record['engaged_s'], 'only fresh ASSESS samples count; script uptime is not engagement'
     assert_nil record['cooldown_s']
     assert_kind_of Time, UserVars.t2_timers['Empathy'], 'restart= restarts the named T2 cooldown'
     assert_equal 60, @pauses.last, 'a block without a cooldown takes at least a minute, so T2 cannot spin on it'
@@ -430,6 +460,18 @@ class TrainTest < Minitest::Test
   end
 
   # --- safety ----------------------------------------------------------------
+
+  def test_unresolved_single_cast_blocks_scheduler_and_no_script_owns_recovery
+    UserVars.zovos_recovery_pending = true
+    assert_includes walk['stop_reason'], 'previous self-healing trial unresolved'
+    UserVars.zovos_recovery_pending = nil
+    XMLData.injuries = {}
+    assert_includes walk['stop_reason'], 'wound state not observed'
+    XMLData.injuries = { 'leftArm' => { 'wound' => 1 } }
+    assert_includes walk['stop_reason'], 'wounded'
+    assert_includes output, 'use ;zovos-recover check'
+    assert_empty @started
+  end
 
   def test_does_not_start_while_hurt_and_asks_t2_to_shut_down
     @bleeding = true

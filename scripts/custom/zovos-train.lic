@@ -38,8 +38,8 @@ What it does:
     where it started. For hunting-buddy the hunts' stop_on skills count.
   * Records in <Lich data>/zovos-train-<Name>.jsonl, per skill, rank, percent
     and learning state before and after and the highest state in between;
-    seconds spent with go2 and with combat-trainer running; and how long each
-    item was in the right hand during combat. Prints one summary line.
+    go2 and combat-trainer uptime, sampled fresh ASSESS contacts, and time
+    each item was in the right hand during combat. Prints one summary line.
 
 The T2 loot guard uses bounded read-only queries before and after the hunt.
 Stop it with ;kill zovos-train: it stops the script it started and records
@@ -58,8 +58,6 @@ train = lambda do
   idle_seconds = 60      # shortest turn of a block that has no T2 cooldown (T2's own idle sleep)
   sample_seconds = 5
   full_state = 32        # a skill that starts this high cannot show that a block teaches
-  log_max_bytes = 1_000_000
-  log_keep_lines = 500
   never_timed = %w[hunting-buddy combat-trainer]
 
   unless defined?(Script) && defined?(XMLData) && defined?(UserVars) && defined?(DRSkill) && defined?(DRStats)
@@ -70,6 +68,7 @@ train = lambda do
     log.call('WARN', 'No active DragonRealms character stream.')
     next
   end
+  require File.join(SCRIPT_DIR, 'custom', 'zovos-block-record.rb')
 
   words = Script.current.vars.empty? ? [] : Script.current.vars[0].to_s.split
   log_path = defined?(DATA_DIR) ? File.join(DATA_DIR, "zovos-train-#{XMLData.name}.jsonl") : nil
@@ -183,10 +182,15 @@ train = lambda do
   observe = -> { DRSkill.list.dup.to_h { |skill| [skill.name.to_s, [skill.rank.to_i, skill.percent.to_i, skill.exp.to_i]] } }
   unsafe = lambda do
     reasons = []
+    reasons << 'previous self-healing trial unresolved; use ;zovos-recover check after manual recovery' if UserVars.zovos_recovery_pending
+    %w[zovos-recover zovos-empathy].each { |name| reasons << "#{name} is running" if Script.running?(name) }
     reasons << 'dead' if dead?
     reasons << 'stunned' if stunned?
     reasons << 'bleeding' if bleeding?
-    if XMLData.respond_to?(:injuries) && XMLData.injuries.any? { |_part, injury| injury['wound'].to_i.positive? }
+    injuries = XMLData.injuries if XMLData.respond_to?(:injuries)
+    if !injuries.is_a?(Hash) || injuries.empty? || injuries.values.any? { |i| !i.is_a?(Hash) || !i['wound'].is_a?(Integer) || i['wound'].negative? }
+      reasons << 'wound state not observed'
+    elsif injuries.any? { |_part, injury| injury['wound'].positive? }
       reasons << 'wounded'
     end
     floor = settings.health_threshold
@@ -204,6 +208,9 @@ train = lambda do
     else
       log.call('WARN', "#{why}. T2 is not running, so nothing else was stopped.")
     end
+    if why.include?('wounded')
+      log.call('WARN', 'Once all children have stopped at a verified safe room, use ;zovos-recover check; never heal in transit or restart automatically.')
+    end
   end
   # Without this, T2 would start a block that has no cooldown again at once.
   wait_idle = ->(seconds) { pause seconds if block && cooldown.nil? && seconds.positive? }
@@ -211,11 +218,7 @@ train = lambda do
     next if log_path.nil?
 
     begin
-      File.open(log_path, 'a', encoding: 'UTF-8') { |file| file.puts(JSON.generate(record)) }
-      if File.size(log_path) > log_max_bytes
-        kept = File.readlines(log_path, encoding: 'UTF-8').last(log_keep_lines)
-        File.write(log_path, kept.join, encoding: 'UTF-8')
-      end
+      ZovosBlockRecord.append(log_path, record)
     rescue SystemCallError => e
       log.call('ERROR', "Could not write #{log_path}: #{e.message}")
     end
@@ -224,6 +227,7 @@ train = lambda do
   started_utc = Time.now.utc.strftime('%Y-%m-%dT%H:%M:%SZ')
   peaks = {}
   seconds_in = { 'travel' => 0, 'combat' => 0 }
+  engaged_seconds = nil
   hands = Hash.new(0)
   health_before = DRStats.health
   loot_before = loot_after = nil
@@ -270,6 +274,7 @@ train = lambda do
                'hands' => hands, 'health' => [health_before, DRStats.health],
                'misses' => state[label].is_a?(Hash) ? state[label]['misses'].to_i : 0 }
     record['loot'] = { 'before' => loot_before, 'after' => loot_after } if loot_enabled
+    record['engaged_s'] = engaged_seconds unless engaged_seconds.nil?
     append.call(record)
     log.call(%w[learned full].include?(progress) || result == 'yielded' ? 'INFO' : 'WARN', describe.call(record))
     if entry && entry['misses'] >= miss_limit
@@ -363,6 +368,11 @@ train = lambda do
 
   began = clock.call
   earlier_hunt = $HUNTING_BUDDY
+  $zovos_operator_stopped_hunt = nil if child == 'hunting-buddy'
+  if child == 'outdoorsmanship'
+    Flags.add('zovos-collect-depleted', /^You survey the area and realize that any collecting efforts would be futile\./)
+    before_dying { Flags.delete('zovos-collect-depleted') }
+  end
   active = true
   before_dying do
     if active
@@ -384,6 +394,7 @@ train = lambda do
   timed_out = false
   unsafe_during = []
   loot_stop = nil
+  depleted = false
   while Script.running?(child)
     if unsafe_during.empty? && (unsafe_during = unsafe.call).any?
       stop_t2.call("#{label} became unsafe: #{unsafe_during.join(', ')}")
@@ -409,6 +420,11 @@ train = lambda do
         end
       end
     end
+    if child == 'outdoorsmanship' && Flags['zovos-collect-depleted']
+      depleted = true
+      stop_script(child)
+      break
+    end
     if max_minutes && waited >= max_minutes * 60
       timed_out = true
       stop_script(child)
@@ -424,6 +440,14 @@ train = lambda do
     next unless Script.running?('combat-trainer')
 
     seconds_in['combat'] += sample_seconds
+    if defined?(Lich::DragonRealms::Creature)
+      # An assess sample can identify an opponent targeting us; an old roster
+      # or merely running combat-trainer is not evidence of engagement.
+      roster = Lich::DragonRealms::Creature.in_room
+      if roster.is_a?(Array) && roster.any? { |c| c.enriched_at.is_a?(Time) && (0..sample_seconds).cover?(Time.now - c.enriched_at) && 'you'.casecmp?(c.target) }
+        engaged_seconds = engaged_seconds.to_i + sample_seconds
+      end
+    end
     hands[(DRC.right_hand || 'empty').to_s] += sample_seconds if defined?(DRC)
   end
   active = false
@@ -432,6 +456,9 @@ train = lambda do
   reasons = unsafe_during | unsafe.call
   hunt = $HUNTING_BUDDY
   hunt_reason = hunt.hunt_stop_reason if child == 'hunting-buddy' && !hunt.equal?(earlier_hunt) && hunt.respond_to?(:hunt_stop_reason)
+  operator_stop = child == 'hunting-buddy' && hunt && !hunt.equal?(earlier_hunt) && hunt.equal?($zovos_operator_stopped_hunt)
+  $zovos_operator_stopped_hunt = nil if child == 'hunting-buddy'
+  depleted ||= child == 'outdoorsmanship' && Flags['zovos-collect-depleted']
   maintenance_reason = nil
   if loot_enabled && reasons.empty?
     begin
@@ -456,15 +483,18 @@ train = lambda do
   stop_reason = if !reasons.empty? then "unsafe: #{reasons.join(', ')}"
                 elsif maintenance_reason then "maintenance: #{maintenance_reason}"
                 elsif timed_out then "time limit of #{max_minutes} min reached"
+                elsif depleted then 'collecting site depleted; no relocation attempted'
+                elsif operator_stop then 'operator requested zovos-stop'
                 elsif hunt_reason then "hunt ended: #{hunt_reason}"
                 elsif start && !gate.empty? && gate.all? { |name| after[name] && after[name][2] >= start } then 'start threshold reached'
                 elsif start && !gate.empty? then 'script ended below the start threshold'
                 else 'script ended'
                 end
   seconds = (clock.call - began).round
-  result = if unsafe_during.any? then 'interrupted'
+  result = if unsafe_during.any? || depleted then 'interrupted'
            elsif maintenance_reason then 'maintenance_due'
            elsif timed_out then 'timed_out'
+           elsif operator_stop && reasons.empty? then 'manual_stop'
            else 'completed'
            end
   finish.call(result, stop_reason, before, after, seconds)

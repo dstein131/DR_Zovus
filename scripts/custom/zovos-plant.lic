@@ -22,17 +22,24 @@ plant_preflight = lambda do
     next
   end
 
-  rival = %w[t2 hunting-buddy combat-trainer go2 plantheal magic-training zovos-train zovos-stay buff healme healer].find { |name| Script.running?(name) }
+  rival = %w[t2 hunting-buddy combat-trainer go2 plantheal magic-training zovos-train zovos-stay zovos-recover zovos-empathy zovos-loot buff healme healer empathylink].find { |name| Script.running?(name) }
   empathy = DRSkill.list.find { |skill| skill.name == 'Empathy' }&.exp
+  wounds = XMLData.injuries
+  healthy = wounds.is_a?(Hash) && !wounds.empty? && wounds.values.all? { |i| i.is_a?(Hash) && i.values_at('wound', 'scar') == [0, 0] }
   reason = if rival
              "Stop #{rival} before the plant trial."
+           elsif UserVars.zovos_recovery_pending
+             'A previous self-healing trial is unresolved; do not transfer.'
            elsif Room.current&.id != rooms['plant_room']
              "Not in the community plant room (Lich #{rooms['plant_room']}). No travel attempted."
-           elsif dead? || stunned? || bleeding? || !standing? || DRStats.health != 100 ||
-                 XMLData.injuries.any? { |_part, injury| injury['wound'].to_i.positive? }
+           elsif DRRoom.npcs != []
+             'Room not confirmed clear of creatures. No transfer.'
+           elsif !healthy || dead? || stunned? || bleeding? || !standing? || DRStats.health != 100
              'Not at full health or not safe to start. Check HEALTH and heal first.'
            elsif !empathy.is_a?(Integer) || empathy.negative? || empathy >= rooms['empathy_threshold']
              "Empathy is unknown or at/above #{rooms['empathy_threshold']}/34. No transfer."
+           elsif !DRSpells.active_spells.is_a?(Hash)
+             'Active spells unknown. Do not cast or transfer.'
            end
   if reason
     respond("[zovos-plant] #{reason}")

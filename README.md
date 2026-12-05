@@ -67,13 +67,16 @@ $ruby = (Get-Content config\environment.local.json | ConvertFrom-Json).rubyExecu
     --profile profiles\Zovos-setup.yaml --profile profiles\Zovos-t2.yaml `
     --policy profiles\policy\Zovos-training.yaml
 & $ruby tools\training_audit.rb titles --snapshot character\snapshots\<stamp>.yaml --policy profiles\policy\Zovos-training.yaml
+& $ruby tools\training_audit.rb blocks
 & $ruby tools\training_audit.rb blocks --log .local\zovos-train-Zovos.jsonl
 & $ruby tools\training_audit.rb schedule --profile profiles\Zovos-t2.yaml --hours 12 --worst-case
 ```
 
 `plan` puts every skill in one of six classes, lists what to emphasize and
 why, and checks the armor and weapon goals and the T2 schedule. `blocks`
-reads a copy of the log `zovos-train` writes in Lich's `data` folder.
+reads the log in the configured `lichDataDir` or an explicit offline copy.
+See the [43-block findings and supervised comparisons](docs/training-plan.md#december-4-operating-plan-what-the-43-blocks-actually-showed)
+before changing a trainer, healing workflow or hunting ground.
 `schedule` estimates rotation timing, not learning or live safety. See the
 [training coverage audit](docs/training-coverage-audit.md) for the measured
 baseline and the

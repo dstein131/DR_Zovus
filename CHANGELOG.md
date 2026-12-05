@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Recognize both loot handoffs in the offline audit. Report observed
+  throughput, completion and stop causes using Lich's configured data path.
+  Track the next two Empathy targets and contributing-skill changes.
+- Use health walks for supplemental Attunement; stop a collection block on
+  the site's explicit futility reply. Trial Vigor and Tranquility one cast
+  at a time without changing combat buffs or default hunt selection.
+- Add separate attended checkpoints for held-box clearance, gem routing,
+  minor self-recovery and measuring manual guild/plant/craft trials.
+  Add a non-offensive Ashu observer and a comparison of construct grounds.
+  No patient transfer, sale, disposal, new hunt or restart is automatic.
 - Pause T2 for loot maintenance at the configured burden or backlog threshold.
   Add an attended loot report and a one-shot, verified personal teller deposit.
 - Add opt-in Rage tattoo support for the normal T2 construct legs, disabled

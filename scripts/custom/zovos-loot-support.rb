@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative 'zovos-block-record'
+
 module ZovosLoot
   class Unverified < StandardError; end
 
@@ -144,5 +146,62 @@ module ZovosLoot
     end
 
     DRC.strip_xml(reply.lines)
+  end
+
+  # Unlike matching a success prefix, keep the whole visible reply: a failure
+  # or a second mechanism must not be hidden by a later, familiar sentence.
+  def strict_reply(command)
+    reply = Lich::Util.capture_command(command, /\S/, include_end: false, usexml: false, timeout: 5, use_fput: false)
+    raise Unverified, "#{command.split.first.upcase} reply incomplete. Check before another action." unless reply.complete?
+
+    lines = reply.lines.map(&:strip).reject(&:empty?)
+    lines.pop if lines.last&.match?(/\ARoundtime: \d+ sec\.\z/i)
+    lines
+  end
+
+  def pouch_route(ready)
+    ready.call
+    route = strict_reply('store gems')
+    name = route.first[/\Agems:\s+an? ([a-z][a-z -]*gem pouch)\z/i, 1] if route.one?
+    raise Unverified, 'STORE GEMS did not identify one named gem pouch. Leave routing unchanged.' unless name
+
+    ready.call
+    search = Lich::Util.capture_command('inv search pouch', /#{START}You rummage about your person/, timeout: 5, use_fput: false)
+    raise Unverified, 'Pouch inventory search incomplete.' unless search.complete?
+    matching = search.lines.select { |line| DRC.strip_xml([line]).first.to_s.match?(/\A(?:an?|some) #{Regexp.escape(name)} is /i) }
+    worn = Array(GameObj.inv).select { |obj| obj.name.to_s.casecmp?(name) }
+    id = worn.first.id.to_s if worn.one?
+    # INV SEARCH upserts GameObj entries, so the cached id must also be the
+    # clickable link on this fresh worn row, not just a matching cached name.
+    unless matching.one? && id&.match?(/\A[1-9]\d*\z/) &&
+           matching.first.match?(%r{<d cmd=['"](?:get|remove) \##{id}['"]>[^<>]+</d> is being worn\.}i)
+      raise Unverified, 'STORE destination is not one uniquely identified worn pouch. Check duplicates and XML inventory links.'
+    end
+
+    ref = "##{worn.first.id}"
+    ready.call
+    look = strict_reply("look #{ref}")
+    return "STORE GEMS: #{name} (#{ref}) is tied. Stop; use another verified empty, untied pouch." if look.include?("The #{name} has been tied off.")
+
+    unless look == ["The #{name} is made for easy storage of gems, and is used by gemshops everywhere to handle bulk transactions."]
+      raise Unverified, 'Pouch construction or tie state unconfirmed. Inspect manually; no route change.'
+    end
+    ready.call
+    contents = strict_reply("look in #{ref}")
+    unless contents == ['There is nothing in there.']
+      raise Unverified, 'Routed pouch is not confirmed open and completely empty. Inspect manually.'
+    end
+    "STORE GEMS: #{name} (#{ref}), worn, open and empty. Confirm one ordinary gem by manual STOW before hunting; no route changed."
+  end
+
+  def record_session(directory, character, workflow, started, seconds, outcome)
+    return unless directory && character.match?(/\A[a-z][a-z'-]*\z/i)
+
+    path = File.join(directory, "zovos-train-#{character}.jsonl")
+    record = { 'v' => 2, 'character' => character, 'label' => "Loot: #{workflow}", 'command' => "zovos-loot #{workflow}",
+               'suffix' => 't2', 'started_utc' => started.utc.strftime('%Y-%m-%dT%H:%M:%SZ'), 'duration_s' => seconds,
+               'maintenance_s' => seconds, 'result' => 'maintenance_session', 'stop_reason' => "#{workflow}: #{outcome}",
+               'progress' => 'unknown', 'targets' => [], 'skills' => {} }
+    ZovosBlockRecord.append(path, record)
   end
 end

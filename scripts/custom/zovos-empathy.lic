@@ -1,0 +1,156 @@
+=begin
+Observe one manually performed method, never a T2 child. No patient name,
+movement, casting, transfer, plant interaction or child script. End with
+;send to zovos-empathy done immediately after the one confirmed action;
+;kill zovos-empathy cancels. The time cap alone does not imply success.
+=end
+
+require File.join(SCRIPT_DIR, 'custom', 'zovos-empath-support.rb')
+require File.join(SCRIPT_DIR, 'custom', 'zovos-block-record.rb')
+
+observe = lambda do
+  methods = { 'patient' => 'Empathy', 'plant' => 'Empathy', 'craft' => 'Engineering', 'workorder' => 'Engineering',
+              'augmentation' => 'Augmentation', 'augmentation-trial' => 'Augmentation',
+              'warding' => 'Warding', 'warding-trial' => 'Warding' }
+  method, seconds, extra = Script.current.vars.first.to_s.split
+  skill = methods[method]
+  unless skill && extra.nil? && (!seconds || (seconds.match?(/\A\d+\z/) && seconds.to_i.between?(1, 600)))
+    raise ZovosEmpath::Unsafe, "Usage: ;zovos-empathy #{methods.keys.join('|')} [1-600 seconds]"
+  end
+  limit = seconds ? seconds.to_i : 60
+  empathy = skill == 'Empathy'
+  character = XMLData.name.to_s.dup
+  home = Room.current&.id
+  cutoff = nil
+  if empathy
+    settings = get_settings(method == 'plant' ? 'plant' : 'guild')
+    required = method == 'plant' ? settings['plantheal_settings']&.fetch('plant_room', nil) : settings.magic_training_room
+    cutoff = method == 'plant' ? settings['plantheal_settings']&.fetch('empathy_threshold', nil) : settings['patient_empathy_threshold']
+    raise ZovosEmpath::Unsafe, 'Community room or Empathy cutoff not verified.' unless required == home && cutoff.is_a?(Integer) && cutoff.between?(1, 24)
+    raise ZovosEmpath::Unsafe, 'No potential patient present.' if method == 'patient' && !(DRRoom.pcs.is_a?(Array) && !DRRoom.pcs.empty?)
+    if method == 'plant'
+      active = DRSpells.active_spells
+      remaining = active["Embrace of the Vela'Tohr"] if active.is_a?(Hash)
+      raise ZovosEmpath::Unsafe, 'Active own EV duration unknown; no plant trial.' unless remaining.is_a?(Numeric) && remaining.positive?
+    end
+  elsif skill != 'Engineering' && get_settings('magic').magic_training_room != home
+    raise ZovosEmpath::Unsafe, 'Not at the stationary magic room.'
+  end
+  guard = lambda do |allow = false|
+    raise ZovosEmpath::Unsafe, 'Character changed.' unless XMLData.name == character
+    ZovosEmpath.check!(home, 'zovos-empathy', allow_wounds: allow)
+    raise ZovosEmpath::Unsafe, 'Prior recovery unresolved.' if UserVars.zovos_recovery_pending
+    raise ZovosEmpath::Unsafe, 'Self-healing resources insufficient or uncertain.' if empathy && !ZovosEmpath.resources?
+  end
+  guard.call
+  flag = 'zovos-empathy-shock'
+  Flags.add(flag, ZovosEmpath::SHOCK_WARNING)
+  before_dying { Flags.delete(flag) }
+  ready_room = lambda do |allow|
+    stop_at = ZovosEmpath.now + 8
+    loop do
+      guard.call(allow)
+      break if checkrt.zero?
+      raise ZovosEmpath::Unsafe, 'Roundtime did not clear.' if ZovosEmpath.now >= stop_at
+      pause 0.25
+    end
+  end
+  ready_room.call(false)
+  raise ZovosEmpath::Unsafe, 'Spell slot not free.' unless XMLData.prepared_spell == 'None'
+  ZovosEmpath.verify_shock!
+  if empathy
+    raise ZovosEmpath::Unsafe, 'Starting injury; use a separate self-healing checkpoint.' if ZovosEmpath.diagnosis { ready_room.call(false) }
+    ready_room.call(false)
+  end
+  sample = lambda do
+    s = DRSkill.list.find { |row| row.name == skill }
+    next unless s && s.rank.is_a?(Integer) && s.rank >= 0 && s.percent.is_a?(Integer) && s.percent.between?(0, 100) &&
+                s.exp.is_a?(Integer) && s.exp.between?(0, 34)
+    [s.rank, s.percent, s.exp]
+  end
+  before = sample.call
+  raise ZovosEmpath::Unsafe, "#{skill} rank or mindstate unavailable." unless before
+  raise ZovosEmpath::Unsafe, "Empathy already at/above #{cutoff}/34." if cutoff && before[2] >= cutoff
+  guard.call
+  peak = after = before
+  started = Time.now.utc.strftime('%Y-%m-%dT%H:%M:%SZ')
+  began = ZovosEmpath.now
+  duration = nil
+  recorded = false
+  finish = lambda do |result, reason|
+    next if recorded
+    recorded = true
+    duration ||= (ZovosEmpath.now - began).round(2)
+    delta = ((after[0] - before[0]) + (after[1] - before[1]) / 100.0).round(2) if after
+    change = { 'before' => before, 'after' => after, 'peak' => peak[2], 'peak_sample' => peak, 'ranks' => delta }
+    progress = if result != 'completed' || !after then 'unknown'
+               elsif peak[2] > before[2] then 'learned'
+               elsif before[2] >= 32 then 'full'
+               elsif delta.positive? then 'drained'
+               else 'none'
+               end
+    record = { 'v' => 2, 'character' => character, 'label' => "#{skill} #{method}", 'command' => "zovos-empathy #{method}", 'targets' => [skill],
+               'started_utc' => started, 'duration_s' => duration, 'skills' => { skill => change }, 'result' => result,
+               'progress' => progress, 'stop_reason' => reason, 'travel_s' => 0, 'combat_s' => 0 }
+    ZovosBlockRecord.append(File.join(DATA_DIR, "zovos-train-#{character}.jsonl"), record)
+    respond("[zovos-empathy] #{result}: #{reason} | #{skill} rank/percent/state before #{before.inspect}, observed peak #{peak.inspect}, after #{after.inspect}; #{duration} s.")
+  rescue SystemCallError => e
+    respond("[zovos-empathy] Could not write the local measurement (#{e.class}).")
+  end
+  Script.current.want_downstream = false # targeted ;send goes to the private queue, not the game stream
+  before_dying { finish.call('interrupted', 'Observer cancelled; method not confirmed.') }
+  respond('[zovos-empathy] Only with a consenting, identified patient, full diagnosis and no competing link; no Unity or rapid transfer in this trial.') if method == 'patient'
+  respond('[zovos-empathy] Only after confirming STUDY ownership, actual plant damage and no active patient; at most one manual TAP.') if method == 'plant'
+  respond("[zovos-empathy] Observing ONE manual #{method} trial (#{limit} s max). After verifying the action, ;send to zovos-empathy done. No actions are automated.")
+  begin
+    loop do
+      if XMLData.name != character
+        after = nil
+        raise ZovosEmpath::Unsafe, 'Character changed.'
+      end
+      after = sample.call
+      raise ZovosEmpath::Unsafe, 'Skill sample unavailable.' unless after
+      peak = after if after[2] >= peak[2]
+      guard.call(empathy)
+      signal = unique_get?
+      raise ZovosEmpath::Unsafe, 'Unrecognized finish signal.' if signal && signal != 'done'
+      raise ZovosEmpath::Unsafe, 'Time cap; no confirmed method end.' if ZovosEmpath.now - began >= limit
+      wounded = XMLData.injuries.values.any? { |i| i['wound'].positive? }
+      if signal == 'done' || (empathy && (wounded || after[2] >= cutoff))
+        duration = (ZovosEmpath.now - began).round(2)
+        if empathy
+          # End the measurement before querying condition: diagnostics are not the method.
+          ready_room.call(true)
+          ZovosEmpath.verify_shock!
+          limb = ZovosEmpath.diagnosis { ready_room.call(true) }
+          guard.call(!limb.nil?)
+          respond('[zovos-empathy] Stop transfers; handle the minor wound at a separate recovery checkpoint.') if limb
+          if signal.nil?
+            respond('[zovos-empathy] Measurement stopped. If the one intended action succeeded, send done now; otherwise do nothing.')
+            confirm_by = ZovosEmpath.now + 10
+            while ZovosEmpath.now < confirm_by && !(signal = unique_get?)
+              guard.call(!limb.nil?)
+              pause 0.25
+            end
+            guard.call(!limb.nil?)
+          end
+        else
+          ready_room.call(false)
+          raise ZovosEmpath::Unsafe, 'Casting slot not clear at method end.' unless XMLData.prepared_spell == 'None'
+          ZovosEmpath.verify_shock!
+          guard.call
+        end
+        finish.call(signal == 'done' ? 'completed' : 'interrupted',
+                    signal == 'done' ? 'Operator confirmed one method ended.' : 'Wound or Empathy cutoff; no further actions. Check condition.')
+        break
+      end
+      pause 0.5
+    end
+  rescue ZovosEmpath::Unsafe => e
+    finish.call('interrupted', e.message)
+  end
+rescue ZovosEmpath::Unsafe => e
+  respond("[zovos-empathy] Stop: #{e.message}")
+end
+
+observe.call

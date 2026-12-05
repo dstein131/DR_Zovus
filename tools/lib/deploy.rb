@@ -11,6 +11,7 @@ class Deploy
   class Error < StandardError; end
 
   MANIFEST = {
+    'profiles/Zovos-ashu.yaml' => 'scripts/profiles/Zovos-ashu.yaml',
     'profiles/Zovos-def.yaml' => 'scripts/profiles/Zovos-def.yaml',
     'profiles/Zovos-guild.yaml' => 'scripts/profiles/Zovos-guild.yaml',
     'profiles/Zovos-magic.yaml' => 'scripts/profiles/Zovos-magic.yaml',
@@ -19,8 +20,11 @@ class Deploy
     'profiles/Zovos-sig.yaml' => 'scripts/profiles/Zovos-sig.yaml',
     'profiles/Zovos-t2.yaml' => 'scripts/profiles/Zovos-t2.yaml',
     'scripts/custom/combat-trainer-plugin-zovos-rage.rb' => 'scripts/custom/combat-trainer-plugin-zovos-rage.rb',
+    'scripts/custom/zovos-block-record.rb' => 'scripts/custom/zovos-block-record.rb',
+    'scripts/custom/zovos-empath-support.rb' => 'scripts/custom/zovos-empath-support.rb',
+    'scripts/custom/zovos-loot-box.rb' => 'scripts/custom/zovos-loot-box.rb',
     'scripts/custom/zovos-loot-support.rb' => 'scripts/custom/zovos-loot-support.rb',
-    **%w[guardian loot plant status stay stop titles train].to_h do |name|
+    **%w[ashu empathy guardian loot plant recover status stay stop titles train].to_h do |name|
       path = "scripts/custom/zovos-#{name}.lic"
       [path, path]
     end

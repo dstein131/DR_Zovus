@@ -628,6 +628,14 @@ module TrainingAudit
           lines << "| #{e.skillset} | #{e.average_before ? format('%.2f', e.average_before) : UNKNOWN} | #{e.average_after ? format('%.2f', e.average_after) : UNKNOWN} | #{fmt(e.deposits)} | #{fmt(e.tdps)} |"
         end
         lines << '' << "- Estimated TDPs from rank gains: #{total} (estimate; compare with the observed change above)"
+        deltas = @comparison.deltas.to_h { |delta| [delta.skill, delta] }
+        lines << '' << '| Final pool | Contributing skill | Observed permanent rank change | Ranks/hour between snapshots |' << '| --- | --- | --- | --- |'
+        estimates.each do |e|
+          e.counted.each do |name|
+            delta = deltas.fetch(name)
+            lines << "| #{e.skillset} | #{name} | #{fmt(delta.ranks_gained)} | #{fmt(delta.ranks_per_hour)} |"
+          end
+        end
       end
       lines.join("\n")
     end

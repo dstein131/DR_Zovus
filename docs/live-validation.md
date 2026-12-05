@@ -41,9 +41,9 @@ the shared map.
 | # | Do | Expect |
 | --- | --- | --- |
 | 2.1 | `,zovos-train report` | Recent blocks, or "No blocks recorded yet." |
-| 2.2 | `,zovos-train t2 max=15 attunement rooms=16` | The power walk runs as it does today. When it ends: one line `[zovos-train] Attunement (power walk): completed, …` with Attunement's ranks and learning state before and after. `zovos-train-Zovos.jsonl` appears in Lich's `data` folder. |
+| 2.2 | `,zovos-train t2 max=20 attunement health rooms=10` | The scheduled Empathy walk reports learning. Check both Empathy and incidental Attunement; the redundant scheduled power walk is retired. The private JSONL goes in `DATA_DIR`. |
 | 2.3 | `,zovos-train report` | The block from 2.2. |
-| 2.4 | `,zovos-train t2 max=1 outdoorsmanship 10 skip_magic room=851` | After about a minute Lich reports that zovos-train stopped `outdoorsmanship` (and `go2` if it was still walking); the line reads `timed_out`. `,list` shows neither. |
+| 2.4 | `,zovos-train t2 max=1 outdoorsmanship 10 skip_magic room=851` | Stops by the one-minute limit if still running, or sooner on completion or a depleted site. Verify `,list`; no move to another site on depletion. |
 | 2.5 | `,zovos-train t2 max=20 fair athletics skip_magic`, wait for the climb to begin, then `,kill zovos-train` | Lich reports `athletics` stopped; the wrapper logs `interrupted`. Verify `,list` and that climbing stopped (the upstream script sends `STOP CLIMB` in cleanup). |
 | 2.6 | `,zovos-train t2 hunting-buddy t2` is **not** run by hand here | — |
 
@@ -60,7 +60,7 @@ state. The lines below omit `fair` so old T2 timers don't defer these trials.
 | --- | --- | --- | --- |
 | 3.1 | `zovos-train t2 max=20 attunement health rooms=10` | Walks up to ten rooms, PERCEIVE HEALTH in each, up to five tries ten seconds apart | Whether Empathy moved; minutes taken |
 | 3.2 | `zovos-train t2 max=20 athletics skip_magic` | Walks to the climbing practice spot and practices | Whether Athletics moves. If it does not, the block ends on the 20-minute limit: that is the case the limit exists for |
-| 3.3 | `zovos-train t2 max=15 outdoorsmanship 10 skip_magic room=851` | Ten COLLECT attempts in room 851 | Minutes taken |
+| 3.3 | `zovos-train t2 max=15 outdoorsmanship 10 skip_magic room=851` | Up to ten COLLECT attempts in room 851; a confirmed futile site should end the block early | Minutes, depletion, peak states |
 | 3.4 | `zovos-train t2 max=30 study-art scholarship` | One pass of the art gallery; `performance` starts in the background and stops at the end | Whether an instrument was played; minutes taken |
 | 3.5 | `zovos-train t2 max=30 appraisal` | The same gallery pass, stopping on Appraisal | Minutes taken |
 | 3.6 | `zovos-train t2 max=20 also=Augmentation,Utility magic-training 15 Augmentation,Warding,Utility` | Verify each known spell separately first. The combined trainer goes to room 851 and chooses a skill that needs learning. | Confirm DISCERN, preparation, worn cambrinth charging, cast result, and mana/concentration. Check Arcana and Life Magic in the block report. |
@@ -137,7 +137,7 @@ the game state manually.
 | 6.2 | Inspect a few block transitions | Main hunt cooldown 60 minutes from its end; Empathy then due town blocks, with a fallback hunt if none are due. Cooldowns are minimums. Use `,force zovos-train report` if T2 already owns a wrapper instance. |
 | 6.3 | `,zovos-stop` | Asks T2 to stop after the current block and an active hunt to wind down. Town trainers finish or time out. Verify the children and location. |
 | 6.4 | Emergency only: `,kill t2` | Stops the script chain in place, **not** a walk back. The character may still be engaged. Verify `,list`, combat, cyclics and items immediately; use your known exit. |
-| 6.5 | Copy `zovos-train-Zovos.jsonl` to `.local\` and run `ruby tools\training_audit.rb blocks --log .local\zovos-train-Zovos.jsonl` | Compare learning-state increases, rank drain, and sampled combat/travel/held-item time. T2's own "Completed" banner only means the block returned. |
+| 6.5 | Run `ruby tools\training_audit.rb blocks` or specify a frozen private copy with `--log .local\zovos-train-Zovos.jsonl` | Compare rates, completion, causes and measured activity; old external stops have no confirmed initiator. T2's own "Completed" banner only means the block returned. |
 
 Disconnects: Lich's scripts end with the connection. Nothing restarts by
 itself, and nothing should. After reconnecting, check `HEALTH`, where the

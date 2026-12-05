@@ -38,6 +38,7 @@ parser = OptionParser.new do |o|
   o.on('--base PATH', 'Installed base.yaml, read-only, to include inherited defaults') { |v| options[:base] = v }
   o.on('--policy PATH', 'Training policy YAML (goals, armor, weapons, titles)') { |v| options[:policy] = v }
   o.on('--log PATH', 'Block log written by zovos-train.lic (JSON lines)') { |v| options[:log] = v }
+  o.on('--environment PATH', 'Local configuration containing lichDataDir and characterName (blocks)') { |v| options[:environment] = v }
   o.on('--trainers PATH', 'Skill trainer map (default tools/data/skill-trainers.yaml)') { |v| options[:trainers] = v }
   o.on('--tdp PATH', 'TDP assumptions (default tools/data/tdp-assumptions.yaml)') { |v| options[:tdp] = v }
   o.on('--titles PATH', 'Title requirements (default tools/data/title-requirements.yaml)') { |v| options[:titles] = v }
@@ -109,8 +110,25 @@ begin
     report = TrainingAudit::TitleReport.new(data: title_data.call, snapshot: snapshot, stats: policy&.stats, names: policy&.titles)
     write.call("#{report.to_markdown}\n")
   when 'blocks'
-    abort 'blocks requires --log PATH' unless options[:log]
-    write.call(TrainingAudit::BlockLog.load(options[:log]).to_markdown)
+    path = options[:log]
+    unless path
+      config_path = options[:environment] || File.expand_path('../config/environment.local.json', __dir__)
+      config = JSON.parse(File.read(config_path, encoding: 'bom|utf-8'))
+      name = options[:character] || config['characterName']
+      dir = config['lichDataDir']
+      abort 'Set lichDataDir to the active Lich DATA_DIR and characterName in the local config, or use --log PATH.' unless
+        dir.is_a?(String) && !dir.empty? && name.is_a?(String) && name.match?(/\A[A-Za-z]+\z/)
+      path = File.join(dir, "zovos-train-#{name}.jsonl")
+    end
+    log = TrainingAudit::BlockLog.load(path)
+    text = log.to_markdown
+    if options[:snapshot] || options[:policy]
+      abort 'blocks goal tracking requires both --snapshot and --policy' unless options[:snapshot] && options[:policy]
+      text << "\n" << log.goals_markdown(snapshot: TrainingAudit::Snapshot.load(options[:snapshot]), policy: TrainingAudit::Policy.load(options[:policy]),
+                                         trainers: TrainingAudit::TrainerMap.load(options[:trainers] || File.join(data_dir, 'skill-trainers.yaml')),
+                                         tdp: TrainingAudit::TdpModel.load(options[:tdp] || File.join(data_dir, 'tdp-assumptions.yaml')))
+    end
+    write.call(text)
   when 'schedule'
     abort 'schedule requires at least one --profile' if options[:profiles].empty?
     measured = options[:log] ? TrainingAudit::BlockLog.load(options[:log]).measured_minutes : {}
@@ -120,6 +138,6 @@ begin
   else
     abort parser.help
   end
-rescue TrainingAudit::Error, Psych::Exception, Errno::ENOENT, ArgumentError => e
+rescue TrainingAudit::Error, JSON::ParserError, Psych::Exception, Errno::ENOENT, ArgumentError => e
   abort "ERROR: #{e.message}"
 end

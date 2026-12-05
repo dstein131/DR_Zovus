@@ -1,0 +1,111 @@
+=begin
+Read-only observer for a separately approved, manual Ashu defense trial.
+;zovos-ashu prints the operator checks. ;zovos-ashu observe takes a sample.
+No game commands, other scripts, hooks, movement, attacks or equipment changes.
+=end
+
+observe = lambda do
+  report = ->(message) { respond("[zovos-ashu] #{message}") }
+  unless Script.current.vars.first == 'observe'
+    report.call('No hunt started. Before ;zovos-ashu observe, check HEALTH, zero shock, burden/backlog, armor and shield, resources, ' \
+                'no pets/retaliation, clear exit, LOOK, ASSESS and PERCEIVE on the sole ashu hhinvi. Defense only; no attack is authorized.')
+    next
+  end
+  unless defined?(Lich::DragonRealms::Creature) && defined?(Lich::DragonRealms::DRInfomon) &&
+         XMLData.game.to_s.start_with?('DR') && XMLData.name == 'Zovos' && DRStats.empath? &&
+         Lich::DragonRealms::DRInfomon.startup_complete?
+    report.call('Stop: no initialized Zovos Empath stream.')
+    next
+  end
+
+  settings = get_settings(%w[t2 ashu])
+  trial = settings['zovos_ashu_trial']
+  unless trial.is_a?(Hash) && trial['zone'] == 'ashu_hhinvi' && trial['observe_seconds'].is_a?(Integer) &&
+         (1..60).cover?(trial['observe_seconds']) && settings.hunting_info == [] && settings.training_list == [] &&
+         settings.permashocked == false && settings.stop_hunting_if_bleeding == true
+    report.call('Stop: missing or unreviewed observer profile; do not substitute a hunt script.')
+    next
+  end
+
+  zones = get_data('hunting')&.hunting_zones
+  zone_rooms = zones[trial['zone']] if zones.is_a?(Hash)
+  uid = XMLData.room_id
+  map_ids = Room.ids_from_uid(uid) if uid.is_a?(Integer) && uid.positive? && Room.loaded?
+  unless zone_rooms.is_a?(Array) && map_ids.is_a?(Array) && map_ids.one? && zone_rooms.include?(map_ids.first) &&
+         Array(Room[map_ids.first]&.title).include?(XMLData.room_title)
+    report.call('Stop: could not match the game room UID and title uniquely to an installed Ashu room. No travel attempted.')
+    next
+  end
+
+  frame = [XMLData.nav_count, XMLData.room_count]
+  original = nil
+  starting_resources = nil
+  safety = lambda do
+    next 'character, room, or room frame changed' unless XMLData.name == 'Zovos' && XMLData.room_id == uid &&
+                                                        [XMLData.nav_count, XMLData.room_count] == frame
+    next 'another script is running' unless Script.list.all? { |s| s == Script.current || s.name == 'dependency' }
+    prompt = XMLData.server_time
+    offset = XMLData.server_time_offset
+    next 'no recent stream prompt' unless prompt.is_a?(Integer) && offset.is_a?(Numeric) &&
+                                          (0..15).cover?(Time.now.to_f - (prompt + offset))
+    next 'dead, stunned, bleeding, not standing, or vitality not full' if dead? || stunned? || bleeding? || !standing? || DRStats.health != 100
+    resources = [DRStats.mana, DRStats.fatigue, DRStats.concentration]
+    next 'resource reading missing' unless resources.all? { |value| value.is_a?(Numeric) && value.positive? }
+    starting_resources ||= resources
+    next 'mana, fatigue or concentration fell' if resources.zip(starting_resources).any? { |now, start| now < start }
+    wounds = XMLData.injuries
+    unwounded = wounds.is_a?(Hash) && !wounds.empty? && wounds.values.all? { |part| part.is_a?(Hash) && part['wound'] == 0 }
+    next 'wound present or condition unknown' unless unwounded
+    next 'burden not confirmed None' unless DRStats.encumbrance == 'None'
+    spells = DRSpells.active_spells
+    next 'Guardian Spirit active or spell state unknown' unless spells.is_a?(Hash) && !spells.key?('Guardian Spirit')
+    next 'another player, unidentified creature, or crowd' unless DRRoom.pcs == [] && DRRoom.npcs == ['hhinvi']
+    roster = Lich::DragonRealms::Creature.in_room
+    next 'unresolved or mixed roster' unless roster.is_a?(Array) && roster.size == 1
+    creature = roster.first
+    # DR's valid_target? only excludes confirmed corpses; it does not classify life essence.
+    next 'roster is not one exact Ashu' unless creature && creature.name.to_s.match?(/\A(?:an )?ashu hhinvi\z/i) &&
+                                              creature.noun == 'hhinvi' && creature.id.is_a?(Integer) && creature.id.positive? && creature.valid_target?
+    if original
+      next 'original creature changed' unless creature.equal?(original)
+    else
+      assessed = creature.enriched_at
+      next 'no fresh ASSESS for this individual' unless assessed.is_a?(Time) && (0..15).cover?(Time.now - assessed)
+      original = creature
+    end
+    nil
+  end
+
+  readings = lambda do
+    ['Parry Ability', 'Shield Usage', 'Evasion'].map do |name|
+      state = DRSkill.find_skill(name)&.exp
+      "#{name}: #{state}/34" if state.is_a?(Integer) && (0..34).cover?(state)
+    end
+  end
+  if (reason = safety.call)
+    report.call("Stop: #{reason}. Nothing sent; confirm your situation by hand.")
+    next
+  end
+  initial = readings.call
+  if initial.any?(&:nil?)
+    report.call('Stop: missing defense readings.')
+    next
+  end
+  report.call("Defense only, cached start: #{initial.join(', ')}. Stop immediately on danger; do not wait for a poll.")
+  clock = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }
+  deadline = clock.call + trial['observe_seconds']
+  trial['observe_seconds'].times do
+    pause 1
+    reason = safety.call
+    break if reason || clock.call >= deadline
+  end
+  if reason
+    report.call("Trial interrupted: #{reason}. Disengage and verify the exit by hand; nothing sent.")
+  else
+    final = readings.call
+    summary = final.any?(&:nil?) ? 'missing end readings' : final.join(', ')
+    report.call("Window ended: #{summary}. Disengage by hand; this sample does not authorize a hunt.")
+  end
+end
+
+observe.call

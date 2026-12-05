@@ -83,12 +83,8 @@ training_list:
     minutes: 15
     scripts:
       - zovos-train t2 max=30 fair appraisal
-  - name: Attunement (power walk)
-    skill: Attunement
-    start: 20
-    minutes: 5
-    scripts:
-      - zovos-train t2 max=15 fair attunement rooms=16
+  # The Empathy walk also raised Attunement in all five measured walks.
+  # Keep its gate on Empathy alone so incidental gains cannot mask a miss.
   - name: Outdoorsmanship (collecting)
     skill: Outdoorsmanship
     start: 20
@@ -113,7 +109,6 @@ exp_timers:
   First Aid: 3600
   Scholarship: 3600
   Appraisal: 3600
-  Attunement: 3600
   Outdoorsmanship: 3600
 
 t2_avoids: []

@@ -3,6 +3,7 @@ Train magic and Performance without leaving the room.
 
 How to use:
   ;zovos-stay [minutes] [guild|magic]     default 30, at most 240
+  ;zovos-stay magic Augmentation|Warding|Utility     one comparison cast
 
 For when the character has to stay where it is. In the room it was started
 in, it casts the out-of-combat training spells (training_spells in
@@ -30,7 +31,7 @@ stay = lambda do
   max_minutes = 240
   wait_seconds = 5
   performance_goal = 28   # start playing below this learning state
-  rivals = %w[t2 hunting-buddy combat-trainer magic-training go2 zovos-train plantheal healme healer]
+  rivals = %w[t2 hunting-buddy combat-trainer magic-training go2 zovos-train zovos-loot zovos-recover zovos-empathy zovos-plant zovos-ashu plantheal healme healer]
 
   unless defined?(Script) && defined?(XMLData) && defined?(DRSkill) && defined?(DRStats) && defined?(DRCA) && defined?(DRRoom) && defined?(Room)
     log.call('WARN', 'DragonRealms Lich 5 APIs are unavailable.')
@@ -41,13 +42,15 @@ stay = lambda do
     next
   end
   argument = Script.current.vars.empty? ? '' : Script.current.vars[0].to_s.strip
-  selection = /\A(?:(\d+)(?:\s+|\z))?(guild|magic)?\z/.match(argument)
+  selection = /\A(?:(\d+)(?:\s+|\z))?(?:(guild|magic)(?: (Augmentation|Warding|Utility))?)?\z/.match(argument)
   minutes = selection && (selection[1]&.to_i || default_minutes)
-  unless minutes && (1..max_minutes).cover?(minutes)
+  unless minutes && (1..max_minutes).cover?(minutes) && (!selection[3] || selection[2] == 'magic')
     log.call('WARN', "Usage: ;zovos-stay [minutes] (1 to #{max_minutes}, default #{default_minutes}); optional last argument: guild or magic")
     next
   end
   mode = selection[2]
+  selected_skill = selection[3]
+  require File.join(SCRIPT_DIR, 'custom', 'zovos-empath-support.rb') if mode == 'magic'
   settings = mode ? get_settings(mode) : get_settings
   spells = settings.training_spells
   unless spells.is_a?(Hash) && !spells.empty? &&
@@ -70,6 +73,10 @@ stay = lambda do
     log.call('WARN', "Not in the #{mode} profile's training room; not starting or travelling.")
     next
   end
+  if mode == 'magic'
+    Flags.add('zovos-stay-shock', ZovosEmpath::SHOCK_WARNING)
+    before_dying { Flags.delete('zovos-stay-shock') }
+  end
   safety = lambda do
     busy = rivals.find { |name| Script.running?(name) }
     next "#{busy} is running" if busy
@@ -82,6 +89,16 @@ stay = lambda do
     next 'health is unknown' unless DRStats.health.is_a?(Numeric)
     next "health #{DRStats.health}% is below #{floor}%" if DRStats.health < floor
 
+    if mode == 'magic'
+      begin
+        ZovosEmpath.check!(home, 'zovos-stay')
+      rescue ZovosEmpath::Unsafe => e
+        next e.message
+      end
+      next 'resources are not ready or unknown' unless DRStats.mana.is_a?(Numeric) && DRStats.concentration.is_a?(Numeric) &&
+                                                      DRStats.mana >= settings.training_spell_mana_threshold &&
+                                                      DRStats.concentration >= settings.waggle_spells_concentration_threshold
+    end
     nil
   end
   if (reason = safety.call)
@@ -116,7 +133,12 @@ stay = lambda do
 
     loop do
       check.call
-      skill = spells.keys.select { |name| DRSkill.getxp(name) <= threshold }.min_by { |name| [DRSkill.getxp(name), DRSkill.getrank(name)] }
+      candidates = selected_skill ? [selected_skill] : spells.keys
+      if mode == 'magic'
+        missing = candidates.find { |name| !spells.key?(name) || !DRSkill.find_skill(name) }
+        throw :stay_finished, "missing spell setting or skill observation for #{missing}" if missing
+      end
+      skill = candidates.select { |name| DRSkill.getxp(name) <= threshold }.min_by { |name| [DRSkill.getxp(name), DRSkill.getrank(name)] }
       if skill.nil?
         break 'magic training goals met; play manually only if the room is clear for it' if mode == 'guild'
         break 'magic training goals met' if mode == 'magic'
@@ -139,6 +161,19 @@ stay = lambda do
       end
 
       data = spells.fetch(skill)
+      if mode == 'magic'
+        unless defined?(DRSpells) && DRSpells.known_spells.is_a?(Hash) && DRSpells.known_spells.key?(data['name'])
+          throw :stay_finished, "#{data['name']} not in the observed spellbook; verify SPELLS"
+        end
+        begin
+          ZovosEmpath.verify_shock!
+        rescue ZovosEmpath::Unsafe => e
+          throw :stay_finished, e.message
+        end
+        check.call
+        starting_state = DRSkill.getxp(skill)
+        cast_start = clock.call
+      end
       begin
         Timeout.timeout([90, deadline - clock.call].min) do
           if data['use_auto_mana']
@@ -166,6 +201,15 @@ stay = lambda do
           prepared_by_stay = nil
           casts[skill] += 1
           waitrt?
+          if mode == 'magic'
+            check.call
+            seconds = clock.call - cast_start
+            throw :stay_finished, "#{skill} no longer observed after cast" unless DRSkill.find_skill(skill)
+            ending_state = DRSkill.getxp(skill)
+            gain = ending_state - starting_state
+            rate = seconds.positive? ? format('%.3f', gain * 60 / seconds) : 'unknown'
+            log.call('INFO', "#{data['name']} #{skill}: #{starting_state}->#{ending_state}/34 in #{seconds.round(1)} s; net mindstates/min #{rate}.")
+          end
         end
       rescue Timeout::Error
         throw :stay_finished, "time limit reached while casting #{data['name']}"
