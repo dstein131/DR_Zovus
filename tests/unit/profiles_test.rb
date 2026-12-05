@@ -66,9 +66,9 @@ class ProfilesTest < Minitest::Test
     assert_equal t2['gear_sets']['standard'], defensive['gear_sets']['standard']
     assert_equal t2['gear'].select { |item| item[:is_worn] }, defensive['gear']
     refute t2.block_runs?('hunting-buddy def')
-    expected_order = 'warrior to behavior defensive'
     [profile, t2, profile('t2', 'sig'), profile('t2', 'def')].each do |effective|
-      assert_equal expected_order, effective['buff_spells']['Guardian Spirit']['command']
+      guardian = effective['buff_spells']['Guardian Spirit']
+      assert_equal [true, 'cast custom', 'warrior to behavior defensive'], guardian.values_at('use_auto_mana', 'cast', 'command')
       refute_equal false, effective['stop_hunting_if_bleeding']
       refute_equal true, effective['permashocked']
     end

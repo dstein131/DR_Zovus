@@ -138,11 +138,12 @@ priority_weapons:
   - Staves
   - Twohanded Blunt
 
-# The hunt profile replaces the shared buff_spells map. Keep Guardian Spirit's
-# defensive order in both so combat-trainer uses it with or without T2.
+# T2 replaces the shared buff_spells map; keep the custom cast and defensive
+# order in both.
 buff_spells:
   Guardian Spirit:
     use_auto_mana: true
+    cast: cast custom
     command: warrior to behavior defensive
 
 # Separate from buff_spells: the combat plugin must send bare INVOKE TATTOO.

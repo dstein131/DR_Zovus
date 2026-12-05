@@ -12,10 +12,11 @@ cambrinth_cap: 200
 friends: []
 
 # Guardian Spirit (cyclic, prep 5-25) in every hunt. Use combat-trainer's
-# post-cast command to switch the warrior from passive to defensive.
+# post-cast command to switch the custom warrior from passive to defensive.
 buff_spells:
   Guardian Spirit:
     use_auto_mana: true
+    cast: cast custom
     command: warrior to behavior defensive
 
 # Attended sell-loot reads the shared profile, not the T2 suffix.

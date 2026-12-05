@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Summon Zovos's custom Guardian Spirit in both the shared and T2 profiles
+  without changing mana selection or defensive behavior.
 - Allow the guarded T2 loot checks at the safe room when Lich verifies
   only the observed non-hostile Shadow Servant is present.
 - Skip automatic gem pickup on both T2 hunts so a full pouch cannot stall

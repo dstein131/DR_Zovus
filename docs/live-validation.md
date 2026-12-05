@@ -18,11 +18,10 @@ exact text is unknown the step says to record it.
 | 0.2 | `ruby tools\training_audit.rb schedule --profile profiles\Zovos-t2.yaml --hours 12 --worst-case` | Every nonfallback block runs in the model; this does not verify game gains or travel. |
 | 0.3 | `ruby tools\deploy.rb status` after [deployment](installation.md#deploy-back-up-and-restore) | All managed runtime files match the repository. Never install the T2 profile without its scripts and signature overlay. |
 
-Before validating the defensive Guardian Spirit order, confirm the active
-profiles use `command: warrior to behavior defensive`. Apply the shared
-`Zovos-setup.yaml` with the [deployment tool](installation.md). If the live T2
-profile defines its own `buff_spells`, update that profile too; it overrides
-the shared map.
+Before testing Guardian Spirit, confirm both the shared and T2 profiles use
+`cast: cast custom` and `command: warrior to behavior defensive`. The T2
+`buff_spells` map replaces the shared map. Apply both with the
+[deployment tool](installation.md).
 
 ## 1. Baseline (safe room, nothing running)
 
@@ -35,6 +34,7 @@ the shared map.
 | 1.5 | `INFO` | — | Agility, Reflex, Strength into `stats:` in the policy file |
 | 1.6 | `APPRAISE` each of: leather helm, plate mask, darkstone hauberk, brigandine gloves, leather shield | The armor type and the areas each covers | `armor_skill` and `covers` in the policy file |
 | 1.7 | `,zovos-titles scan empath`, then `,zovos-titles find` for Lifeblade, Fang, Exsanguinator, Hoof, Warrior Empath | Each is either on offer or not | Which are on offer; the last favor's god |
+| 1.8 | In a clear room with no Guardian Spirit already active, `PREPARE GS <verified mana>`, then `CAST CUSTOM`. Confirm ownership and appearance with `DESCRIBE WARRIOR`, then `RELEASE CYCLIC` and verify it left. | Your custom alfar appears, stays passive, and leaves on release. Stop if the warrior or its ownership is unclear. | The exact appearance and cast result |
 
 ## 2. `zovos-train` on its own
 
@@ -81,7 +81,7 @@ gem pouch is needed for manual gem collection, not for the T2 loot loop.
 | # | Watch for | Expect | Record |
 | --- | --- | --- | --- |
 | 4.1 | After the equipment and construct checks, `,zovos-train t2 hunting-buddy t2` | Runs the guarded hunt block once: first a signature leg (`construct t2 sig`), then the full rotation (`construct t2`); up to 20 minutes each. A full leg can be skipped. | Which legs started, and travel time. |
-| 4.2 | Guardian Spirit | On the initial cast and any natural recast, confirm your warrior appears and combat-trainer sends `COMMAND WARRIOR TO BEHAVIOR DEFENSIVE`. Stop if the summon or reply is unclear. | **The game's exact reply to that command** and whether Targeted Magic learns |
+| 4.2 | Guardian Spirit | On the initial cast and any natural recast, confirm combat-trainer sends `CAST CUSTOM`, your custom warrior appears, and the trainer sends `COMMAND WARRIOR TO BEHAVIOR DEFENSIVE`. Stop if the summon or reply is unclear. | **The game's exact reply to that command** and whether Targeted Magic learns |
 | 4.3 | `zovos-guardian` | One line saying it is watching; nothing else unless a warrior goes missing, the spell drops three times in ten minutes, or another player arrives | Any warning and whether it was right |
 | 4.4 | Stance | With a melee weapon in hand, Parry at 100; with Bow, Crossbow, Slings or the offhand weapon, Evasion and Shield first | Stance lines |
 | 4.5 | Combat spells | Refresh, Manifest Force and Blood Staunching in turn; Strange Arrow and Lethargy at constructs. combat-trainer may announce that it is suppressing Targeted Magic or Debilitation after three casts with no gain | Which were suppressed |

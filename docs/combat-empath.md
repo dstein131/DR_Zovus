@@ -130,6 +130,15 @@ Verify known spell/feats, cyclic and channeling behavior, resource headroom, vis
 
 **Operator decision, 2026-12-02.** Keep script-managed Guardian Spirit for every hunt, not as a one-zone exception, and switch the warrior from passive to defensive after summoning. The shared and T2 profiles both set `command: warrior to behavior defensive` under `buff_spells`. [`combat-trainer.lic`][ct] handles the order after each cast, including recasts when the spell is no longer active. Manual casts and other casting scripts do not use that hook; order the warrior manually in those cases. Only the lachmate estate has been tried; confirm the defensive reply and Targeted Magic learning on an attended run.
 
+Both profiles now set `cast: cast custom`. The installed and pinned
+combat-trainer pass that string to Lich as the cast command, independently
+of the defensive order. Per the [game reference][guardian], `CAST CUSTOM`
+selects the registered warrior instead of a random alfar. An altered
+Guardian Spirit remains an `alfar warrior`, so keep the existing `warrior`
+selector and watcher. Verify the actual appearance and ownership in the
+[attended checklist](live-validation.md#1-baseline-safe-room-nothing-running)
+before relying on it in combat.
+
 ### Guardian Spirit review, 2026-12-02
 
 Read from the installed `combat-trainer.lic`, `hunting-buddy.lic`, `t2.lic` and Lich's `common-arcana.rb`, and from the [Guardian Spirit][guardian] page. Nothing here was run in game.
