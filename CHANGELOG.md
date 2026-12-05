@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Select Vigor for town Augmentation training at Zovos's current ranks.
+  Keep Refresh in combat and retain the existing auto-mana settings.
 - Recognize both loot handoffs in the offline audit. Report observed
   throughput, completion and stop causes using Lich's configured data path.
   Track the next two Empathy targets and contributing-skill changes.

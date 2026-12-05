@@ -15,8 +15,9 @@ control movement or casting. Commands below use Genie's Lich prefix (`,`).
 | [Stationary guild](../profiles/Zovos-guild.yaml) | In Crossing's Empath courtyard, `,zovos-stay guild`; one native training cast. Play manually only if appropriate for the room | Exits after one cast; `,kill zovos-stay` to cancel. Stop before plant work or when the room needs quiet for patients |
 | [Stationary magic only](../profiles/Zovos-magic.yaml) | At the usual magic-training room (851), `,zovos-stay magic`; one native training cast, no Performance | Exits after one cast or when goals are met; `,kill zovos-stay` to cancel |
 
-The original room-agnostic `,zovos-stay [minutes]` and shared town magic
-settings are unchanged. T2 retains the Empathy walk instead of a second,
+The original room-agnostic `,zovos-stay [minutes]` and `,zovos-stay guild`
+use the shared town spells, now including Vigor for Augmentation.
+T2 retains the Empathy walk instead of a second,
 standalone Attunement walk. Run those routines and both hunt
 profiles only while actively attending. The named stationary modes do not
 travel or wait for resources; each cast needs a fresh manual start. They do

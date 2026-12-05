@@ -34,7 +34,7 @@ bankbot_enabled: false
 magic_training_room: 851
 training_spells:
   Augmentation:
-    name: Refresh
+    name: Vigor
     use_auto_mana: true
   Warding:
     name: Manifest Force

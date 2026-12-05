@@ -23,11 +23,16 @@ class ProfilesTest < Minitest::Test
     assert_equal ['Heal'], sets['healme'].keys
     assert_equal({ 'mana' => 5, 'cambrinth' => [5], 'prep_time' => 3 }, sets['vh']['Vitality Healing'])
     assert_equal ["khor'vela staff", 200, []], setup.values_at('cambrinth', 'cambrinth_cap', 'friends')
-    spells = { 'Augmentation' => 'Refresh', 'Warding' => 'Manifest Force', 'Utility' => 'Blood Staunching' }
-    assert_equal spells, spell_names(setup['training_spells'])
-    assert_equal spells, spell_names(t2['combat_spell_training'])
+    assert_equal({ 'Augmentation' => 'Refresh', 'Warding' => 'Manifest Force', 'Utility' => 'Blood Staunching' },
+                 spell_names(t2['combat_spell_training']))
     assert_equal [['Strange Arrow', 'Targeted Magic', true], ['Lethargy', 'Debilitation', true]],
                  t2['offensive_spells'].map { |spell| spell.values_at('name', 'skill', 'cast_only_to_train') }
+  end
+
+  def test_town_magic_uses_auto_mana_vigor_with_the_existing_other_spells
+    town = settings('setup').fetch('training_spells')
+    assert_equal({ 'Augmentation' => 'Vigor', 'Warding' => 'Manifest Force', 'Utility' => 'Blood Staunching' }, spell_names(town))
+    assert_equal true, town.fetch('Augmentation').fetch('use_auto_mana')
   end
 
   def test_signature_overlay_narrows_the_first_hunt_and_the_second_keeps_the_full_rotation

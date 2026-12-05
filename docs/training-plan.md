@@ -83,14 +83,24 @@ of attacks. No game command is sent to fill a gap in telemetry. The original
    states above the start. Not evidence of a blanket casting failure, an
    exact effective mana total, or that blindly increasing mana will help.
 
-   Trial [Vigor](https://elanthipedia.play.net/Vigor) and
-   [Tranquility](https://elanthipedia.play.net/Tranquility) (intermediate,
-   listed 80-800), rather than [Gift of Life](https://elanthipedia.play.net/Gift_of_Life)
-   or [Iron Constitution](https://elanthipedia.play.net/Iron_Constitution)
-   (basic, listed 10-600). Tranquility can teach both Warding and
-   Augmentation; the installed spell map lists Warding. Only
-   [the stationary magic suffix](../profiles/Zovos-magic.yaml) changes.
-   Shared town spells, combat spells, Utility and the Rage tattoo are unchanged.
+   **December 5 town selection:** At the observed 592.58 Augmentation,
+   [Vigor](https://elanthipedia.play.net/Vigor) has about 207 ranks of
+   headroom to its published upper end (80-800), while
+   [Refresh](https://elanthipedia.play.net/Refresh) is already about 193
+   ranks past its listed range (0-400). Vigor is a dedicated noncyclic
+   Augmentation spell in the installed spell map. It replaces only the
+   Augmentation entry in the [shared town profile](../profiles/Zovos-setup.yaml),
+   with auto-mana still enabled. This is a range-based choice, not a
+   prediction of exact experience per cast or proof of the fastest spell.
+   The installed and [pinned `magic-training`](upstream-reference.md#capability-matrix)
+   both read shared `training_spells`; T2 does not use the stationary suffix.
+   Combat Refresh, Warding, Utility, the scheduler, and the Rage tattoo
+   are unchanged. [Tranquility](https://elanthipedia.play.net/Tranquility)
+   shares Vigor's published range but trains both Warding and Augmentation;
+   it remains a [stationary Warding trial](../profiles/Zovos-magic.yaml).
+   [Aesandry Darlaeth](https://elanthipedia.play.net/Aesandry_Darlaeth)
+   has a higher published ceiling, but is cyclic and would require separate
+   mana and cyclic-slot validation.
    The private Dec 4 spellbook inventory preserves all 33 names from six
    observed chapters under `character\snapshots`, not the game transcript.
 
@@ -105,9 +115,11 @@ of attacks. No game command is sent to fill a gap in telemetry. The original
    reply, skill and remaining resources. `,kill zovos-stay` cancels; do not
    retry a fizzle, backfire or ambiguous outcome. Compare repeated *separate*
    trials from similar low starting states and the same observation window;
-   immediate net states/minute can miss a delayed pulse. Only promote a
-   candidate to shared training after it beats baseline without displacing
-   needed protection or costing unsustainable mana.
+   immediate net states/minute can miss a delayed pulse. Before resuming
+   scheduled town casting after deployment, confirm that Vigor prepares
+   and casts safely in room 851. Compare subsequent completed town blocks
+   to the Refresh baseline; count recovery time when comparing sustainable
+   rates. Hold off on repeated casting if mana, recovery, or learning is poor.
 4. **Outdoorsmanship:** room 851 produced both successful `collect rock
    practice` responses and repeated explicit futility messages. More
    attempts in a depleted room are not the fix. The wrapper now ends that
