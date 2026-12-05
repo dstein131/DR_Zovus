@@ -11,7 +11,7 @@ module ZovosLoot
   WEALTH = /#{START}Wealth:/
   BOX_LIST = /#{START}You rummage\b/i
   CONTAINER = /\A[a-z][a-z '-]*[a-z]\z/i
-  FULL_POUCH = /#{START}(?:You think the .* is too full to fit another gem into|You'd better tie it up before putting)\b/i
+  FULL_POUCH = /#{START}(?:You think the .* is too full to fit another gem into|(?:You've already got a wealth of gems in there!\s+)?You'd better tie it up before putting)\b/i
 
   module_function
 

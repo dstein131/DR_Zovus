@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Skip automatic gem pickup on both T2 hunts so a full pouch cannot stall
+  the trainer's gem stows. Keep coin collection and recognize the observed
+  full-pouch warning for an orderly stop.
 - Select Vigor for town Augmentation training at Zovos's current ranks.
   Keep Refresh in combat and retain the existing auto-mana settings.
 - Recognize both loot handoffs in the offline audit. Report observed

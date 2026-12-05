@@ -12,7 +12,7 @@ boxes in the fae-woven backpack at **Light Burden**; run a fresh report.
 
 | Area | Effective behavior before | Effective behavior with this change |
 |---|---|---|
-| Combat loot | Both T2 lachmate legs pick up treasure. `box_loot_limit: 0` prevents pickup of recognized boxes; the existing backlog is not proof that these legs keep adding to it. The defensive trial does not loot. | Same. Both T2 legs now use upstream `stop_on_encumbrance: 2` (Somewhat Burdened or worse). |
+| Combat loot | Both T2 lachmate legs used `LOOT ... TREASURE` and tried to stow loose gems. A full pouch could fill a hand, stall stows, and make the trainer discard a gem. | Keep `TREASURE` for coins and other configured loot. Both legs exclude the upstream gem nouns and disable autolooter gem transfers; loose gems are left for deliberate pickup. The box limit, encumbrance cutoff, and no-loot defense trial are unchanged. |
 | Box handling | Shared `pick_live_boxes: false` runs reusable training boxes only. | T2 still counts only the backpack, handing off at 10/15/20. The **separate**, operator-started `,zovos-loot box process ID` can disarm, pick and open one eligible held box. Neither path discards anything. |
 | Sales | T2 does not schedule sales; the shared `,sell-loot` is a separate manual start. Its selector is `my gem pouch`, not a confirmed unique purple pouch. | Automatic sales remain off. Use one isolated, positively identified pouch for sales; handle ambiguous, tied or collectible pouches by hand. |
 | Bank | T2's `sell_loot_skip_bank: true` suppresses pre-hunt `restock`. Manual `,sell-loot` permits personal local banking with a three-silver reserve, no exchange. | `,zovos-loot` reports all three currencies. An explicit `,zovos-loot deposit ...` sends one exact teller deposit, preserves a configured currency-specific reserve, and verifies the receipt and on-hand delta. No exchange or withdrawal. |
@@ -158,10 +158,18 @@ looting to disposal without a fresh confirmed empty check. Do not use
   `STOW MY <exact held gem>`; verify that exact gem in `RUMMAGE /G MY
   <unique pouch>` and that the hand cleared. Do not run the empty-pouch
   check as a fullness meter afterward. [STORE][store] applies to STOW; the
-  combat trainer ordinarily stows by item, but loot-special rules can
-  choose another bag. The seller uses separate adjective/noun settings.
-  The trainer can try to tie or drop a gem after a refusal; a T2 handoff
-  does not rewind that action. Change and test the route **before** hunting.
+  seller uses separate adjective/noun settings. Test the route before
+  collecting gems by hand. Both default T2 hunt legs skip automated gem
+  pickup via `loot_subtractions`, which [Lich applies][loot-settings]
+  when building the trainer's floor loot list. Coins and ammunition remain
+  eligible. The 46 distinct [gem selectors][loot-items] agreed between the
+  pin and the installed data. Recheck installed `gem_nouns` after an upstream
+  update. `autoloot_gems: false` separately disables container-to-pouch
+  transfers in the trainer.
+  The full-pouch reply beginning "You've already got a wealth of gems in
+  there!" also requests the normal hunt stop. That is a fallback, not a
+  way to interrupt the trainer's current stow pass or undo a drop. If
+  replies loop, use `,zovos-stop` and verify the return.
 - For maximum control in Crossing, sell ordinary gems individually to the
   confirmed gem buyer: `GET MY <exact gem> FROM MY <unique untied sale pouch>`
   then `SELL MY <held gem> TO <verified buyer>`. Confirm each sale. If the
@@ -301,6 +309,8 @@ maintenance. These references and offline mocks are not an attended field test.
 [capture]: https://github.com/elanthia-online/lich-5/blob/a67fe48358cfb6142a3816fd0d254aee09b0e485/lib/util/util.rb
 [inv-parser]: https://github.com/elanthia-online/lich-5/blob/a67fe48358cfb6142a3816fd0d254aee09b0e485/lib/dragonrealms/drinfomon/drparser.rb
 [trainer]: https://github.com/elanthia-online/dr-scripts/blob/3f9f78a1f35de268f808110c71dda57953e6de80/combat-trainer.lic
+[loot-settings]: https://github.com/elanthia-online/lich-5/blob/a67fe48358cfb6142a3816fd0d254aee09b0e485/lib/dragonrealms/dependency/settings_config.rb#L38-L52
+[loot-items]: https://github.com/elanthia-online/dr-scripts/blob/3f9f78a1f35de268f808110c71dda57953e6de80/data/base-items.yaml#L82-L129
 [sell-loot]: https://github.com/elanthia-online/dr-scripts/blob/3f9f78a1f35de268f808110c71dda57953e6de80/sell-loot.lic
 [seller]: https://github.com/elanthia-online/dr-scripts/blob/3f9f78a1f35de268f808110c71dda57953e6de80/sell-pouches.lic
 [root]: https://elanthipedia.play.net/Item:Gnarled_cassava_root

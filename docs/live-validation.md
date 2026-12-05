@@ -75,12 +75,12 @@ Do not raise a limit simply to make a stuck trainer run longer.
 Fare for the ferry on hand. Confirm with `PERCEIVE` that the creatures in
 the estate have no life essence before any attack, as before.
 
-With T2 looting enabled, check the [gem pouch](#loot-sale-and-bank-check)
-before starting the hunt.
+Use the [loot checklist](#loot-sale-and-bank-check) on both legs. A usable
+gem pouch is needed for manual gem collection, not for the T2 loot loop.
 
 | # | Watch for | Expect | Record |
 | --- | --- | --- | --- |
-| 4.1 | After the equipment and construct checks, `,hunting-buddy t2` start | First a signature leg (`construct t2 sig`), then the full rotation (`construct t2`); up to 20 minutes each. A full leg can be skipped. | Which legs started, and travel time. |
+| 4.1 | After the equipment and construct checks, `,zovos-train t2 hunting-buddy t2` | Runs the guarded hunt block once: first a signature leg (`construct t2 sig`), then the full rotation (`construct t2`); up to 20 minutes each. A full leg can be skipped. | Which legs started, and travel time. |
 | 4.2 | Guardian Spirit | On the initial cast and any natural recast, confirm your warrior appears and combat-trainer sends `COMMAND WARRIOR TO BEHAVIOR DEFENSIVE`. Stop if the summon or reply is unclear. | **The game's exact reply to that command** and whether Targeted Magic learns |
 | 4.3 | `zovos-guardian` | One line saying it is watching; nothing else unless a warrior goes missing, the spell drops three times in ten minutes, or another player arrives | Any warning and whether it was right |
 | 4.4 | Stance | With a melee weapon in hand, Parry at 100; with Bow, Crossbow, Slings or the offhand weapon, Evasion and Shield first | Stance lines |
@@ -96,15 +96,16 @@ prevent Enrichment.
 
 ### Loot, sale and bank check
 
-1. Before hunting, verify that `my gem pouch` identifies a single worn,
+1. Before collecting gems by hand, verify that your selector identifies a single worn,
    **untied** pouch reserved for sales, with room for new gems. Check
    [`STORE LIST`](https://drwiki.play.net/Store_command) and, if needed, set
-   `STORE GEMS IN MY GEM POUCH` after verifying the selector. Keep gems you
+   `STORE GEMS IN MY <unique worn pouch>` after verifying the selector. Keep gems you
    want to save elsewhere. This workflow does not buy replacement pouches.
-2. On both lachmate legs, watch for `LOOT <corpse> TREASURE`. Confirm that
-   coins are collected and stowed gems go into the pouch. Other standard
-   treasure may be stowed, but boxes and skinning are disabled. Stop if the
-   pouch is missing, tied, or full. Looting is disabled for the `def` trial.
+2. On both lachmate legs, watch for `LOOT <corpse> TREASURE`. Confirm coins
+   are collected but loose gems are **not** automatically stowed. Other
+   standard treasure and ammunition may still be stowed; boxes and
+   skinning are disabled. Stop on any unexpected gem stow, pouch refusal,
+   or dropped item. Looting is disabled for the `def` trial.
 3. Back in Crossing, healthy, out of combat, and with T2 stopped, run
    `,zovos-loot`. Follow the [attended maintenance guide](loot-maintenance.md)
    to check the backlog, isolate ordinary gems, and bank excess currency.

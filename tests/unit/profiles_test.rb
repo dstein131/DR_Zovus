@@ -88,6 +88,15 @@ class ProfilesTest < Minitest::Test
     refute t2.hunting_info.any? { |hunt| hunt['boxes'] }, 'the backlog guard must not turn either leg into a box-only hunt'
   end
 
+  def test_lachmate_legs_skip_the_observed_pouch_blockers_but_keep_coins_and_ammunition
+    [t2, profile('t2', 'sig')].each do |effective|
+      subtractions = effective['loot_subtractions']
+      assert_equal false, effective['autoloot_gems']
+      assert_empty %w[ivory iolite beryl aquamarine peridot andalusite sapphire carnelian emerald] - subtractions
+      assert_empty ['gold coin', 'silver coins', 'arrow', 'bolts'] & subtractions
+    end
+  end
+
   def test_attended_sales_use_the_shared_pouch_and_personal_bank
     setup = settings('setup')
     assert_equal ['gem', 'pouch', true, false], setup.values_at('gem_pouch_adjective', 'gem_pouch_noun', 'sell_loot_pouch', 'sell_loot_bundle')

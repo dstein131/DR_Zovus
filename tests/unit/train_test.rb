@@ -32,12 +32,21 @@ $ENC_MAP = { 'None' => 0, 'Light Burden' => 1, 'Somewhat Burdened' => 2 }.freeze
 
 class Flags
   class << self
-    def add(key, _pattern) = (@flags ||= {})[key] = false
+    def add(key, pattern)
+      (@patterns ||= {})[key] = pattern
+      (@flags ||= {})[key] = false
+    end
+    def receive(line)
+      @patterns.each { |key, pattern| @flags[key] = true if pattern.match?(line) }
+    end
     def [](key) = @flags[key]
     def []=(key, value)
       @flags[key] = value
     end
-    def delete(key) = @flags.delete(key)
+    def delete(key)
+      @patterns.delete(key)
+      @flags.delete(key)
+    end
   end
 end
 
@@ -274,7 +283,7 @@ class TrainTest < Minitest::Test
     original_tick = @tick
     @tick = lambda do
       $HUNTING_BUDDY = hunt
-      Flags['zovos-loot-pouch-full'] = true
+      Flags.receive("You've already got a wealth of gems in there!  You'd better tie it up before putting more gems inside.")
       original_tick.call
     end
     record = run_line(HUNT)

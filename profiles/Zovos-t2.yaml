@@ -245,6 +245,56 @@ loot_bodies: true
 custom_loot_type: treasure
 box_loot_limit: 0
 tie_gem_pouches: false
+autoloot_gems: false
+# Keep coins and ammunition while skipping the upstream floor gem selectors.
+# Compare with base-items.yaml's gem_nouns after upgrading DR-Scripts.
+loot_subtractions:
+  - agate
+  - alexandrite
+  - amber
+  - amethyst
+  - andalusite
+  - aquamarine
+  - beryl
+  - bloodstone
+  - carnelian
+  - chalcedony
+  - chryso
+  - chrysoberyl
+  - chrysoprase
+  - citrine
+  - coral
+  - crystal
+  - diamond
+  - diopside
+  - emerald
+  - garnet
+  - hematite
+  - iolite
+  - ivory
+  - ivory tooth
+  - jade
+  - kunzite
+  - lazuli
+  - moonstone
+  - morganite
+  - onyx
+  - opal
+  - pearl
+  - peridot
+  - quartz
+  - ruby
+  - sapphire
+  - spinel
+  - star-stone
+  - stones
+  - sunstone
+  - tanzanite
+  - topaz
+  - tourmaline
+  - tsavorite
+  - turquoise
+  - zircon
 skinning:
   skin: false
   dissect: false
