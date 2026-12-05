@@ -254,13 +254,13 @@ skinning:
   skin: false
   dissect: false
 
-# Project-only settings. Leave the source unset until a unique, dedicated
-# hunting-box container is verified in game. Box pickup remains disabled.
+# Project-only settings. RUMMAGE /B MY BACK resolves to the fae-woven silk
+# backpack. Box pickup remains disabled.
 loot_maintenance:
   enabled: true
   pause_at_encumbrance: 1
   box_thresholds: [10, 15, 20]
-  box_source:
+  box_source: back
   cash_reserve_copper:
     kronars: 300
     lirums: 300

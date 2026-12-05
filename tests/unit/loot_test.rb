@@ -2,6 +2,7 @@
 
 require 'minitest/autorun'
 require_relative '../support/lich_script'
+require_relative '../../tools/lib/training_audit'
 
 SCRIPT_DIR = File.expand_path('../../scripts', __dir__)
 require_relative '../../scripts/custom/zovos-loot-support'
@@ -34,7 +35,7 @@ end
 
 module DRC
   def self.strip_xml(lines) = lines.map { |line| line.gsub(/<[^>]*>/, '').strip }
-  def self.list_to_array(list) = list.split(' and ')
+  def self.list_to_array(list) = list.split(/, | and /)
   def self.box_list_to_adj_and_noun(entry) = entry.include?('wooden strongbox') ? ['wooden strongbox'] : []
 end
 
@@ -105,13 +106,16 @@ class LootTest < Minitest::Test
   end
 
   def test_backlog_counts_identical_boxes_but_rejects_an_ambiguous_list
-    @config['box_source'] = 'woven backpack'
-    cmd = 'rummage /B my woven backpack'
+    profile = File.expand_path('../../profiles/Zovos-t2.yaml', __dir__)
+    @config = TrainingAudit.load_yaml(profile).fetch('loot_maintenance')
+    cmd = 'rummage /B my back'
     encumbrance
-    boxes = Array.new(10, 'a wooden strongbox').join(' and ')
-    reply(cmd, "You rummage through your backpack looking for boxes and see #{boxes}.")
+    boxes = Array.new(34, 'a wooden strongbox').join(', ') + ' and a wooden strongbox'
+    reply(cmd, "You rummage through a fae-woven silk backpack looking for boxes and see #{boxes}.")
     wealth
-    assert_includes run_script, 'normal backlog (10 boxes)'
+    assert_includes run_script, 'maximum backlog (35 boxes)'
+    assert_equal ['encumbrance', cmd, 'wealth'], commands
+    assert_equal 'normal backlog (10 boxes)', ZovosLoot.maintenance_reason(@config, ['None', 10])
     assert_equal 'priority backlog (15 boxes)', ZovosLoot.maintenance_reason(@config, ['None', 15])
     assert_equal 'maximum backlog (20 boxes)', ZovosLoot.maintenance_reason(@config, ['None', 20])
 

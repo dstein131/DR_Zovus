@@ -13,7 +13,7 @@ reported backlog and balances are not a measured live baseline.
 | Area | Effective behavior before | Effective behavior with this change |
 |---|---|---|
 | Combat loot | Both T2 lachmate legs pick up treasure. `box_loot_limit: 0` prevents pickup of recognized boxes; the existing backlog is not proof that these legs keep adding to it. The defensive trial does not loot. | Same. Both T2 legs now use upstream `stop_on_encumbrance: 2` (Somewhat Burdened or worse). |
-| Box handling | Shared `pick_live_boxes: false` runs reusable training boxes only. | Same. A verified dedicated bag can opt into a census. The T2 wrapper stops for a maintenance handoff at 10 boxes, reports priority at 15 and maximum at 20. No box is opened or discarded by the guard. |
+| Box handling | Shared `pick_live_boxes: false` runs reusable training boxes only. | Same. `,zovos-loot` and the T2 wrapper count the fae-woven silk backpack only. The wrapper stops for a maintenance handoff at 10 boxes, reports priority at 15 and maximum at 20. No box is opened or discarded by the guard. |
 | Sales | T2 does not schedule sales; the shared `,sell-loot` is a separate manual start. Its selector is `my gem pouch`, not a confirmed unique purple pouch. | Automatic sales remain off. Use one isolated, positively identified pouch for sales; handle ambiguous, tied or collectible pouches by hand. |
 | Bank | T2's `sell_loot_skip_bank: true` suppresses pre-hunt `restock`. Manual `,sell-loot` permits personal local banking with a three-silver reserve, no exchange. | `,zovos-loot` reports all three currencies. An explicit `,zovos-loot deposit ...` sends one exact teller deposit, preserves a configured currency-specific reserve, and verifies the receipt and on-hand delta. No exchange or withdrawal. |
 | Encumbrance | No profile guard or before/after record. | Read-only checks before the T2 hunt block and after a confirmed safe return. Light Burden defaults to a handoff at those checkpoints. A recognized full/tie-required pouch requests the normal hunt stop. |
@@ -38,19 +38,19 @@ upstream calls those hooks on some skipped or bleeding hunts.
    recover first with a verified self-heal or attended `,healme`; repeat
    `HEALTH`. Stop if healing, gear, or mana is uncertain.
 2. Run `,zovos-loot`. It sends only bounded `ENCUMBRANCE`, `WEALTH`, and
-   optional `RUMMAGE /B` queries. Check `EXP LOCKSMITHING` before and after
-   deliberate clearance. The report does not call `pick`, traverse nested
-   bags, or interpret an unreadable bag as empty.
-3. Use `INVENTORY LIST`, `LOOK IN MY <unique backpack>`, and
-   `RUMMAGE /B MY <unique backpack>` to verify the reported fae-woven silk
-   backpack and count individual hunting boxes. Confirm the worn black
-   lockpick ring with `LOOK MY <exact ring>` and verify supplies and the
-   intended lockpick in game before attempting a lock. Keep reusable
-   trainers separate. Once a **unique worn** selector and full census are
-   verified, optionally configure `box_source`; use `STORE LIST` to inspect
-   existing routes. For future manual pickup, `STORE BOXES IN MY <verified
-   worn bag>` sets the in-game route. Verify with `STORE BOXES` and a single
-   attended `STOW BOX`. This does not turn on combat pickup.
+   `RUMMAGE /B MY BACK` queries with the current profile. Check `EXP
+   LOCKSMITHING` before and after deliberate clearance. The report does
+   not call `pick`, count the separate scavenger's pack or portal, traverse
+   nested bags, or interpret an unreadable bag as empty.
+3. If your containers change, verify that `RUMMAGE /B MY BACK` still selects
+   the fae-woven silk backpack before running the guard. If not, verify a
+   unique worn selector in game before changing `box_source`. Confirm the
+   worn black lockpick ring with `LOOK MY <exact ring>` and verify supplies
+   and the intended lockpick before attempting a lock. Keep reusable
+   trainers separate. Use `STORE LIST` to inspect existing routes. For
+   future manual pickup, `STORE BOXES IN MY <verified worn bag>` sets the
+   in-game route. Verify with `STORE BOXES` and a single attended `STOW BOX`.
+   This does not turn on combat pickup.
 4. For each positively identified hunting box, use `GET MY <exact box>
    FROM MY <verified bag>`, `DISARM MY <held box> IDENTIFY`, then
    `DISARM MY <held box> CAREFUL` only if you recognize the trap and it is

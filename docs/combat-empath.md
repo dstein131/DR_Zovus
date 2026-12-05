@@ -66,8 +66,10 @@ Read from the installed scripts on 2026-12-02; the live steps are in the [checkl
 A broad cleanup command is deliberately absent. Each script stops only what it started, so a script the operator started by hand is never touched; `zovos-train` will not even start beside a running copy of its script or a running `go2`.
 
 The T2 loot guard requests the same orderly stop for a full pouch or a
-confirmed encumbrance stop. After returning, use the [attended maintenance
-guide](loot-maintenance.md); no sales, bank trips, or restart run from combat.
+confirmed encumbrance stop. Before the hunt and after a safe return, it also
+checks the box backlog in the fae-woven silk backpack only. Use the
+[attended maintenance guide](loot-maintenance.md) for the handoff; no sales,
+bank trips, or restart run from combat.
 
 ## Shock, healing, and stop conditions
 
