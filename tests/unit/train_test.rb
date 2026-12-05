@@ -52,7 +52,7 @@ end
 
 module Lich
   module DragonRealms
-    Creature = Struct.new(:in_room).new([])
+    Creature = Struct.new(:roster) { def in_room(*) = roster }.new([])
   end
 
   class Util
@@ -75,6 +75,7 @@ class TrainTest < Minitest::Test
   SCRIPT_PATH = File.expand_path('../../scripts/custom/zovos-train.lic', __dir__)
   LOG_PATH = File.join(DATA_DIR, 'zovos-train-Testname.jsonl')
   Skill = Struct.new(:name, :rank, :percent, :exp)
+  RoomCreature = Struct.new(:name, :crtr_flags?, :ever_hostile?)
   Settings = Struct.new(:training_list, :exp_timers, :health_threshold, :hunting_info, :stop_on_high_threshold,
                         :loot_maintenance, :safe_room, keyword_init: true)
   FakeT2 = Struct.new(:shutdowns) do
@@ -118,7 +119,7 @@ class TrainTest < Minitest::Test
     DRC.right_hand = nil
     Room.current.id = 851
     DRRoom.npcs = []
-    Lich::DragonRealms::Creature.in_room = []
+    Lich::DragonRealms::Creature.roster = []
     $T2 = FakeT2.new(0)
     $HUNTING_BUDDY = nil
     skills('Empathy' => [841, 7, 0], 'Small Edged' => [519, 93, 10], 'Staves' => [495, 14, 9], 'Athletics' => [614, 31, 1],
@@ -264,6 +265,44 @@ class TrainTest < Minitest::Test
     assert_empty @started
   end
 
+  def test_hunt_checks_proceed_in_the_safe_room_with_the_verified_shadow_servant
+    enable_loot_guard('None', 'None')
+    DRRoom.npcs = ['Servant']
+    Lich::DragonRealms::Creature.roster = [RoomCreature.new('a morose Shadow Servant', true, false)]
+    child_ends_after(1, 'hunting-buddy')
+
+    record = run_line(HUNT)
+    assert_equal [['hunting-buddy', ['t2']]], @started
+    assert_equal 'completed', record['result']
+    assert_equal({ 'before' => ['None', nil], 'after' => ['None', nil] }, record['loot'])
+    assert_equal 0, $T2.shutdowns
+  end
+
+  def test_hunt_checks_still_block_when_the_servant_is_not_the_only_verified_safe_room_npc
+    servant = RoomCreature.new('a morose Shadow Servant', true, false)
+    [
+      [852, ['Servant'], [servant]],
+      [851, ['Servant'], []],
+      [851, ['Servant'], [RoomCreature.new('a house servant', true, false)]],
+      [851, ['Servant'], [RoomCreature.new('a morose Shadow Servant', false, false)]],
+      [851, ['Servant'], [RoomCreature.new('a morose Shadow Servant', true, true)]],
+      [851, ['Servant', 'goblin'], [servant]]
+    ].each do |room, nouns, creatures|
+      setup
+      enable_loot_guard('None')
+      Room.current.id = room
+      DRRoom.npcs = nouns
+      Lich::DragonRealms::Creature.roster = creatures
+
+      record = run_line(HUNT)
+      assert_equal 'blocked_maintenance', record['result']
+      assert_includes record['stop_reason'], 'Lich detects creatures or other NPCs'
+      assert_equal ['None'], Lich::Util.burdens
+      assert_empty @started
+      assert_equal 1, $T2.shutdowns
+    end
+  end
+
   def test_hunt_guard_reports_a_wrong_return_room_without_inspecting_again
     enable_loot_guard('None', 'None')
     child_ends_after(1, 'hunting-buddy') { Room.current.id = 5713 }
@@ -372,7 +411,7 @@ class TrainTest < Minitest::Test
       Script.running << 'go2' if count == 1
       Script.running.replace(%w[hunting-buddy combat-trainer]) if count == 6
       if count == 6
-        Lich::DragonRealms::Creature.in_room = [Struct.new(:enriched_at, :target).new(Time.now, 'you')]
+        Lich::DragonRealms::Creature.roster = [Struct.new(:enriched_at, :target).new(Time.now, 'you')]
       elsif count == 12
         Lich::DragonRealms::Creature.in_room.first.enriched_at = Time.now - 30
       end

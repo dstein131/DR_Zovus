@@ -25,6 +25,15 @@ module ZovosLoot
     values
   end
 
+  def verified_shadow_servants?(roster)
+    return false unless defined?(Lich::DragonRealms::Creature) && roster.all? { |noun| 'servant'.casecmp?(noun) }
+
+    creatures = Lich::DragonRealms::Creature.in_room(:not_dead)
+    creatures.size == roster.size && creatures.all? do |creature|
+      /\A(?:a )?morose Shadow Servant\z/i.match?(creature.name) && creature.crtr_flags? && !creature.ever_hostile?
+    end
+  end
+
   def snapshot(config)
     burden = capture('encumbrance', ENCUMBRANCE)
       .filter_map { |line| line[/\AEncumbrance\s*:\s*(.+)\z/, 1] }

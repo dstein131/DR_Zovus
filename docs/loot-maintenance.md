@@ -40,9 +40,14 @@ upstream calls those hooks on some skipped or bleeding hunts.
 2. Run `,zovos-loot` from a clear, mapped room, standing and visible with
    no roundtime. If T2 stops before sending a loot query, this is not a
    new burden or box count. A guild courtyard with a thrall or pets can
-   still have NPCs on Lich's creature list. Move manually to a clear room
-   when safe (normally room 851, the configured safe return room), and
-   don't bypass the check by starting `hunting-buddy` directly. The report
+   still have NPCs on Lich's creature list. At the configured safe return
+   room (normally 851), only the read-only T2 hunt checks can tolerate the
+   observed `morose Shadow Servant`, a [noncombat storage summon][servant].
+   Lich must identify every NPC as that exact summon with server-reported
+   status and no hostility history; a bare `Servant` noun is not enough.
+   All other NPCs or uncertain identities still block. Standalone loot
+   maintenance still requires a clear room. Move manually when safe; don't
+   bypass the check by starting `hunting-buddy` directly. The report
    sends only bounded `ENCUMBRANCE`, `WEALTH`, and
    `RUMMAGE /B MY BACK` queries with the current profile. Check `EXP
    LOCKSMITHING` before and after deliberate clearance. The report does
@@ -311,6 +316,7 @@ maintenance. These references and offline mocks are not an attended field test.
 [trainer]: https://github.com/elanthia-online/dr-scripts/blob/3f9f78a1f35de268f808110c71dda57953e6de80/combat-trainer.lic
 [loot-settings]: https://github.com/elanthia-online/lich-5/blob/a67fe48358cfb6142a3816fd0d254aee09b0e485/lib/dragonrealms/dependency/settings_config.rb#L38-L52
 [loot-items]: https://github.com/elanthia-online/dr-scripts/blob/3f9f78a1f35de268f808110c71dda57953e6de80/data/base-items.yaml#L82-L129
+[servant]: https://elanthipedia.play.net/index.php?title=Shadow_Servant&oldid=689762
 [sell-loot]: https://github.com/elanthia-online/dr-scripts/blob/3f9f78a1f35de268f808110c71dda57953e6de80/sell-loot.lic
 [seller]: https://github.com/elanthia-online/dr-scripts/blob/3f9f78a1f35de268f808110c71dda57953e6de80/sell-pouches.lic
 [root]: https://elanthipedia.play.net/Item:Gnarled_cassava_root

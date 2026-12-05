@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Allow the guarded T2 loot checks at the safe room when Lich verifies
+  only the observed non-hostile Shadow Servant is present.
 - Skip automatic gem pickup on both T2 hunts so a full pouch cannot stall
   the trainer's gem stows. Keep coin collection and recognize the observed
   full-pouch warning for an orderly stop.

@@ -355,8 +355,8 @@ train = lambda do
       end
       if !roster.is_a?(Array)
         blocked << 'room creature list is unconfirmed'
-      elsif !roster.empty?
-        blocked << 'Lich detects creatures or other NPCs in the room'
+      elsif !roster.empty? && !(room_id && room_id == settings.safe_room && ZovosLoot.verified_shadow_servants?(roster))
+        blocked << "Lich detects creatures or other NPCs in the room (#{roster.join(', ')})"
       end
       blocked << 'not standing' unless standing?
       blocked << 'hidden or invisible' if checkhidden || checkinvisible
@@ -379,7 +379,7 @@ train = lambda do
     end
     if reason
       finish.call('blocked_maintenance', reason)
-      stop_t2.call("Hunt not started: #{reason.delete_suffix('.')}. Once safe, run ;zovos-loot for a maintenance report")
+      stop_t2.call("Hunt not started: #{reason.delete_suffix('.')}. From a clear, mapped room, run ;zovos-loot for a maintenance report")
       next
     end
 
