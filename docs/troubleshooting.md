@@ -40,6 +40,29 @@ configuration changes. Empty cached state in `,zovos-status` can result from
 startup, missing updates, or a parser/frontend mismatch. Compare with
 [manual observation](character.md).
 
+## T2 repeats the fallback hunt with a capture error
+
+If the log says `undefined method 'capture_command'` or `Running Lich lacks
+the bounded capture API`, the loot preflight could not inspect the backpack
+or encumbrance. It did not start a hunt. Stop T2 with `,zovos-stop` if it
+is still repeating. Exit **both** Lich and Genie and relaunch; reconnecting
+Genie to the same Lich process does not reload Ruby code. In the observed
+case, Lich had started before its on-disk update to 5.25.1, which provides
+the required API. The guard now stops T2 rather than repeatedly launching
+the fallback on a process that lacks it.
+
+While attending in a clear, mapped room with no roundtime, run `,zovos-loot`
+and confirm the report completes and finds nothing due. Then use `,t2 t2`.
+Watch for `Before hunt:` followed by `hunting-buddy` starting. If a room,
+burden, or box check blocks the hunt instead, see [loot maintenance](loot-maintenance.md#start-maintenance-and-clear-the-backlog);
+do not bypass the guard.
+
+T2 does not continuously train Empathy: the health walk is due below
+25/34 and at least 30 minutes after its last run ended. When the primary
+hunt is due it has first pick, then Empathy has first pick of the town
+blocks. Check `EXP SKILL EMPATHY` and `,zovos-train report` for learning
+and the last walk rather than relying on T2's `Completed` line.
+
 ## Starter profile combat diagnostics
 
 The defaults-only starter profile can pass the filename and YAML checks

@@ -379,7 +379,7 @@ train = lambda do
     end
     if reason
       finish.call('blocked_maintenance', reason)
-      stop_t2.call("Hunt not started: #{reason.delete_suffix('.')}. From a clear, mapped room, run ;zovos-loot for a maintenance report")
+      stop_t2.call("Hunt not started: #{reason.delete_suffix('.')}. After resolving the blocker, run ;zovos-loot from a clear, mapped room before restarting")
       next
     end
 

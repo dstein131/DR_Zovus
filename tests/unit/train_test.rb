@@ -238,6 +238,21 @@ class TrainTest < Minitest::Test
     end
   end
 
+  def test_fallback_hunt_shuts_down_t2_when_the_running_lich_lacks_capture
+    enable_loot_guard('None')
+    capture = Lich::Util.method(:capture_command)
+    Lich::Util.singleton_class.undef_method(:capture_command)
+
+    record = run_line(HUNT)
+    assert_equal 'blocked_maintenance', record['result']
+    assert_includes record['stop_reason'], 'Fully restart Lich and Genie'
+    assert_empty @started
+    assert_equal ['None'], Lich::Util.burdens
+    assert_equal 1, $T2.shutdowns
+  ensure
+    Lich::Util.define_singleton_method(:capture_command, capture)
+  end
+
   def test_hunt_guard_reports_creatures_and_roundtime_without_inspecting_or_hunting
     enable_loot_guard('None')
     DRRoom.npcs = ['thrall']

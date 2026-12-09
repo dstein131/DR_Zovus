@@ -148,8 +148,16 @@ module ZovosLoot
     after
   end
 
+  def capture_reply(command, start, **options)
+    unless defined?(Lich::Util) && Lich::Util.respond_to?(:capture_command)
+      raise Unverified, 'Running Lich lacks the bounded capture API. Fully restart Lich and Genie after the update before retrying.'
+    end
+
+    Lich::Util.capture_command(command, start, timeout: 5, use_fput: false, **options)
+  end
+
   def capture(command, start)
-    reply = Lich::Util.capture_command(command, start, timeout: 5, use_fput: false)
+    reply = capture_reply(command, start)
     unless reply.complete?
       raise Unverified, "#{command.split.first.upcase} response incomplete; check the game before retrying."
     end
@@ -160,7 +168,7 @@ module ZovosLoot
   # Unlike matching a success prefix, keep the whole visible reply: a failure
   # or a second mechanism must not be hidden by a later, familiar sentence.
   def strict_reply(command)
-    reply = Lich::Util.capture_command(command, /\S/, include_end: false, usexml: false, timeout: 5, use_fput: false)
+    reply = capture_reply(command, /\S/, include_end: false, usexml: false)
     raise Unverified, "#{command.split.first.upcase} reply incomplete. Check before another action." unless reply.complete?
 
     lines = reply.lines.map(&:strip).reject(&:empty?)
@@ -175,7 +183,7 @@ module ZovosLoot
     raise Unverified, 'STORE GEMS did not identify one named gem pouch. Leave routing unchanged.' unless name
 
     ready.call
-    search = Lich::Util.capture_command('inv search pouch', /#{START}You rummage about your person/, timeout: 5, use_fput: false)
+    search = capture_reply('inv search pouch', /#{START}You rummage about your person/)
     raise Unverified, 'Pouch inventory search incomplete.' unless search.complete?
     matching = search.lines.select { |line| DRC.strip_xml([line]).first.to_s.match?(/\A(?:an?|some) #{Regexp.escape(name)} is /i) }
     worn = Array(GameObj.inv).select { |obj| obj.name.to_s.casecmp?(name) }

@@ -145,6 +145,18 @@ class LootTest < Minitest::Test
     assert_equal %w[encumbrance wealth], commands
   end
 
+  def test_report_and_pouch_check_stop_when_the_running_lich_lacks_capture
+    capture = Lich::Util.method(:capture_command)
+    Lich::Util.singleton_class.undef_method(:capture_command)
+
+    assert_includes run_script, 'Fully restart Lich and Genie'
+    @output.clear
+    assert_includes run_script('pouch'), 'Fully restart Lich and Genie'
+    assert_empty commands
+  ensure
+    Lich::Util.define_singleton_method(:capture_command, capture)
+  end
+
   def test_backlog_counts_identical_boxes_but_rejects_an_ambiguous_list
     profile = File.expand_path('../../profiles/Zovos-t2.yaml', __dir__)
     @config = TrainingAudit.load_yaml(profile).fetch('loot_maintenance')

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Stop T2 at the loot preflight if the running Lich lacks the bounded
+  capture API; give loot and Empath checkpoints explicit restart guidance.
 - Summon Zovos's custom Guardian Spirit in both the shared and T2 profiles
   without changing mana selection or defensive behavior.
 - Allow the guarded T2 loot checks at the safe room when Lich verifies

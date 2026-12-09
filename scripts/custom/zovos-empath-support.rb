@@ -18,6 +18,10 @@ module ZovosEmpath
   def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
   def capture(command, start, timeout: 5)
+    unless defined?(Lich::Util) && Lich::Util.respond_to?(:capture_command)
+      raise Unsafe, 'Running Lich lacks the bounded capture API. Fully restart Lich and Genie after the update before retrying.'
+    end
+
     # With a text-mode capture Lich also matches this terminator against the
     # raw XML, so the prompt closes the reply without becoming a health row.
     reply = Lich::Util.capture_command(command, start, /<prompt/, timeout: timeout, usexml: false, use_fput: false, include_end: false)

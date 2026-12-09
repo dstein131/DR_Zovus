@@ -145,6 +145,18 @@ class EmpathCheckpointTest < Minitest::Test
     assert_includes @messages.last, 'full recovery verified'
   end
 
+  def test_recovery_check_stops_when_the_running_lich_lacks_capture
+    capture = Lich::Util.method(:capture_command)
+    Lich::Util.singleton_class.undef_method(:capture_command)
+
+    run_entry('recover', 'check')
+    assert_empty @commands
+    assert_includes @messages.last, 'Fully restart Lich and Genie'
+    refute UserVars.zovos_recovery_pending
+  ensure
+    Lich::Util.define_singleton_method(:capture_command, capture)
+  end
+
   def test_failed_postcondition_latches_against_another_attempt
     prepare
     @recover = false
