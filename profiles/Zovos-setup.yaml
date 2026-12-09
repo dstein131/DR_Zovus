@@ -11,6 +11,10 @@ cambrinth_cap: 200
 # healer.lic treats only these characters. Empty means nobody.
 friends: []
 
+# attunement health reads the shared setup. Keep the Crossing route but
+# finish the full walk at Pine Needle Path, not the apprentice's shop (19078).
+perceive_health_rooms: [8266, 850, 7902, 19077, 815, 793, 8265, 4652, 19093, 851]
+
 # Guardian Spirit (cyclic, prep 5-25) in every hunt. Use combat-trainer's
 # post-cast command to switch the custom warrior from passive to defensive.
 buff_spells:

@@ -58,7 +58,7 @@ state. The lines below omit `fair` so old T2 timers don't defer these trials.
 
 | # | Line (after `,`) | Expect | Record |
 | --- | --- | --- | --- |
-| 3.1 | `zovos-train t2 max=20 attunement health rooms=10` | Walks up to ten rooms, PERCEIVE HEALTH in each, up to five tries ten seconds apart | Whether Empathy moved; minutes taken |
+| 3.1 | `zovos-train t2 max=20 attunement health rooms=10` | Uses the shared ten-stop route. The first full pass on the changed route should skip the Bard D'Or shop and finish at Pine Needle Path (851). Early stops and resumed routes can end elsewhere. | Empathy delta, minutes, and final room. Before the next hunt, verify `Before hunt:` or the precise preflight stop reason. |
 | 3.2 | `zovos-train t2 max=20 athletics skip_magic` | Walks to the climbing practice spot and practices | Whether Athletics moves. If it does not, the block ends on the 20-minute limit: that is the case the limit exists for |
 | 3.3 | `zovos-train t2 max=15 outdoorsmanship 10 skip_magic room=851` | Up to ten COLLECT attempts in room 851; a confirmed futile site should end the block early | Minutes, depletion, peak states |
 | 3.4 | `zovos-train t2 max=30 study-art scholarship` | One pass of the art gallery; `performance` starts in the background and stops at the end | Whether an instrument was played; minutes taken |

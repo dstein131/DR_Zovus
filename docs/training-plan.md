@@ -297,7 +297,15 @@ weapon skills are at 32 or higher. Each hunt uses the same worn gear,
 `health_threshold: 60`, and Guardian Spirit's defensive order. The
 route from Crossing uses Alfren's Ferry; keep fare on hand.
 
-The Empathy walk has a 30-minute cooldown. Other town trainers (magic,
+The Empathy walk has a 30-minute cooldown. The shared
+[`perceive_health_rooms`](../profiles/Zovos-setup.yaml) overrides the
+[upstream Crossing route](https://github.com/elanthia-online/dr-scripts/blob/3f9f78a1f35de268f808110c71dda57953e6de80/data/base-town.yaml):
+it replaces the True Bard D'Or shop (19078), where the apprentice blocked
+the hunt handoff, with the Pine Needle Path checkpoint (851). Upstream
+[`attunement`](https://github.com/elanthia-online/dr-scripts/blob/3f9f78a1f35de268f808110c71dda57953e6de80/attunement.lic)
+resets its route position when the list changes, but can still finish early
+or resume partway through later. The hunt still checks the actual room;
+the route is not a guarantee of clearance. Other town trainers (magic,
 Athletics, Locksmithing, First Aid, Scholarship, Appraisal and
 Outdoorsmanship) have 60-minute cooldowns and yield to older due town
 blocks. The fallback hunt can use otherwise idle time, but the wrapper

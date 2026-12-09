@@ -35,6 +35,16 @@ class ProfilesTest < Minitest::Test
     assert_equal true, town.fetch('Augmentation').fetch('use_auto_mana')
   end
 
+  def test_full_empathy_walk_bypasses_the_apprentice_and_ends_at_the_town_checkpoint
+    setup = settings('setup')
+    rooms = setup.fetch('perceive_health_rooms')
+    refute_includes rooms, 19078
+    assert_equal setup.fetch('magic_training_room'), rooms.last
+    walk = t2.commands(t2.blocks_for('attunement').fetch(0)).fetch(0)
+    assert_includes walk.args, 'health'
+    assert_includes walk.args, "rooms=#{rooms.size}"
+  end
+
   def test_signature_overlay_narrows_the_first_hunt_and_the_second_keeps_the_full_rotation
     first, second = t2.hunting_info
     assert_equal ['construct', 't2', 'sig'], first['args']

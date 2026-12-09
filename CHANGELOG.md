@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Keep the Crossing Empathy walk out of the True Bard D'Or shop so its
+  apprentice does not block the next T2 hunt. Use Pine Needle Path as
+  the replacement stop without weakening the loot guard.
 - Stop T2 at the loot preflight if the running Lich lacks the bounded
   capture API; give loot and Empath checkpoints explicit restart guidance.
 - Summon Zovos's custom Guardian Spirit in both the shared and T2 profiles
