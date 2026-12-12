@@ -70,12 +70,10 @@ class ProfilesTest < Minitest::Test
     defensive = profile('def')
     hunt = defensive.hunting_info.fetch(0)
     assert_equal ['crauyarin_scuttler', ['construct', 't2', 'def']], [hunt[:zone], hunt['args']]
-    assert_equal ['zovos-guardian crowd=3'], hunt['during']
     assert_operator defensive['health_threshold'], :>, t2['health_threshold']
     assert defensive['sell_loot_skip_bank']
     assert_equal t2['gear_sets']['standard'], defensive['gear_sets']['standard']
     assert_equal t2['gear'].select { |item| item[:is_worn] }, defensive['gear']
-    refute t2.block_runs?('hunting-buddy def')
     [profile, t2, profile('t2', 'sig'), profile('t2', 'def')].each do |effective|
       guardian = effective['buff_spells']['Guardian Spirit']
       assert_equal [true, 'cast custom', 'warrior to behavior defensive'], guardian.values_at('use_auto_mana', 'cast', 'command')
@@ -84,6 +82,23 @@ class ProfilesTest < Minitest::Test
     end
     assert_equal false, profile('t2', 'def')['loot_bodies']
     assert_empty t2['t2_after_shutdown']
+  end
+
+  def test_scuttler_trial_requests_early_exit_without_field_maintenance
+    defensive = profile('def')
+    hunt = defensive.hunting_info.fetch(0)
+    assert_equal [5, 1], hunt.values_at(:duration, 'stop_on_encumbrance')
+    assert_equal ['zovos-guardian crowd=2'], hunt['during']
+    assert_equal ['Parry Ability', 'Shield Usage', 'Evasion'], hunt['stop_on']
+    assert_equal true, defensive['stop_on_familiar_drag']
+    combat = profile('t2', 'def')
+    assert_equal [false, false, false], [combat['loot_bodies'], combat['autoloot_gems'], combat['skinning']['skin']]
+  end
+
+  def test_t2_selects_scuttlers_for_both_hunt_slots_but_blocks_unverified_combat
+    hunts = t2.blocks_for('hunting-buddy')
+    assert_equal [['def'], ['def']], hunts.flat_map { |block| t2.commands(block).map(&:args) }
+    assert_equal false, profile('def')['scuttler_trial_verified']
   end
 
   def test_both_lachmate_legs_loot_treasure_without_boxes_or_automatic_sales

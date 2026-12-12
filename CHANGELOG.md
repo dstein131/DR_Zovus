@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Make Crauyarin scuttlers the default T2 hunt, blocked pending attended
+  verification. Keep lachmates available for manual weapon backtraining.
+  Request a scuttler retreat below the Enrichment threshold.
 - Keep the Crossing Empathy walk out of the True Bard D'Or shop so its
   apprentice does not block the next T2 hunt. Use Pine Needle Path as
   the replacement stop without weakening the loot guard.

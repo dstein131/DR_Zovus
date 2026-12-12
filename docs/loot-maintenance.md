@@ -12,7 +12,7 @@ boxes in the fae-woven backpack at **Light Burden**; run a fresh report.
 
 | Area | Effective behavior before | Effective behavior with this change |
 |---|---|---|
-| Combat loot | Both T2 lachmate legs used `LOOT ... TREASURE` and tried to stow loose gems. A full pouch could fill a hand, stall stows, and make the trainer discard a gem. | Keep `TREASURE` for coins and other configured loot. Both legs exclude the upstream gem nouns and disable autolooter gem transfers; loose gems are left for deliberate pickup. The box limit, encumbrance cutoff, and no-loot defense trial are unchanged. |
+| Combat loot | Both lachmate legs used `LOOT ... TREASURE` and tried to stow loose gems. A full pouch could fill a hand, stall stows, and make the trainer discard a gem. | The manual lachmate legs keep `TREASURE` but exclude the gem nouns and disable autolooter gem transfers. The default scuttler profile does not loot or skin. Both guarded paths still check encumbrance and box backlog. |
 | Box handling | Shared `pick_live_boxes: false` runs reusable training boxes only. | T2 still counts only the backpack, handing off at 10/15/20. The **separate**, operator-started `,zovos-loot box process ID` can disarm, pick and open one eligible held box. Neither path discards anything. |
 | Sales | T2 does not schedule sales; the shared `,sell-loot` is a separate manual start. Its selector is `my gem pouch`, not a confirmed unique purple pouch. | Automatic sales remain off. Use one isolated, positively identified pouch for sales; handle ambiguous, tied or collectible pouches by hand. |
 | Bank | T2's `sell_loot_skip_bank: true` suppresses pre-hunt `restock`. Manual `,sell-loot` permits personal local banking with a three-silver reserve, no exchange. | `,zovos-loot` reports all three currencies. An explicit `,zovos-loot deposit ...` sends one exact teller deposit, preserves a configured currency-specific reserve, and verifies the receipt and on-hand delta. No exchange or withdrawal. |
@@ -164,7 +164,7 @@ looting to disposal without a fresh confirmed empty check. Do not use
   <unique pouch>` and that the hand cleared. Do not run the empty-pouch
   check as a fullness meter afterward. [STORE][store] applies to STOW; the
   seller uses separate adjective/noun settings. Test the route before
-  collecting gems by hand. Both default T2 hunt legs skip automated gem
+  collecting gems by hand. Both manual lachmate legs skip automated gem
   pickup via `loot_subtractions`, which [Lich applies][loot-settings]
   when building the trainer's floor loot list. Coins and ammunition remain
   eligible. The 46 distinct [gem selectors][loot-items] agreed between the

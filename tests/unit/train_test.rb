@@ -77,7 +77,7 @@ class TrainTest < Minitest::Test
   Skill = Struct.new(:name, :rank, :percent, :exp)
   RoomCreature = Struct.new(:name, :crtr_flags?, :ever_hostile?)
   Settings = Struct.new(:training_list, :exp_timers, :health_threshold, :hunting_info, :stop_on_high_threshold,
-                        :loot_maintenance, :safe_room, keyword_init: true)
+                        :loot_maintenance, :safe_room, :scuttler_trial_verified, keyword_init: true)
   FakeT2 = Struct.new(:shutdowns) do
     def shutdown = self.shutdowns += 1
   end
@@ -85,6 +85,7 @@ class TrainTest < Minitest::Test
   CLIMB = 'zovos-train t2 max=20 fair athletics skip_magic'
   MAGIC = 'zovos-train t2 fair max=20 also=Augmentation,Utility magic-training 15'
   HUNT = 'zovos-train t2 restart=Empathy hunting-buddy t2'
+  SCUTTLER_HUNT = 'zovos-train t2 hunting-buddy def'
 
   def setup
     FileUtils.rm_f(LOG_PATH)
@@ -97,6 +98,7 @@ class TrainTest < Minitest::Test
     @start_result = true
     @bleeding = @stunned = @dead = false
     @roundtime = 0
+    @scuttler_settings = nil
     @settings = Settings.new(
       training_list: [
         { 'name' => 'Empathy walk', 'skill' => 'Empathy', 'start' => 25, 'scripts' => [WALK] },
@@ -142,7 +144,7 @@ class TrainTest < Minitest::Test
 
   def get_settings(suffixes)
     @suffixes = suffixes
-    @settings
+    suffixes == ['def'] ? @scuttler_settings : @settings
   end
 
   def start_script(name, arguments)
@@ -204,6 +206,34 @@ class TrainTest < Minitest::Test
     child_ends_after(1, 'hunting-buddy')
     record = run_line(HUNT)
     assert_equal [['hunting-buddy', ['t2']]], @started
+    assert_equal 'maintenance_due', record['result']
+    assert_equal({ 'before' => ['None', nil], 'after' => ['Light Burden', nil] }, record['loot'])
+    assert_equal 1, $T2.shutdowns
+  end
+
+  def test_unverified_scuttler_hunt_stops_t2_without_inspection_travel_or_fallback
+    enable_loot_guard('None')
+    @scuttler_settings = Settings.new(health_threshold: 75, scuttler_trial_verified: false)
+
+    record = run_line(SCUTTLER_HUNT)
+    assert_equal 'blocked_unsafe', record['result']
+    assert_includes record['stop_reason'], 'combat setup are not verified'
+    assert_empty @started
+    assert_equal ['None'], Lich::Util.burdens
+    assert_equal 1, $T2.shutdowns
+  end
+
+  def test_verified_scuttler_hunt_uses_defense_targets_and_keeps_the_loot_guard
+    enable_loot_guard('None', 'Light Burden')
+    @settings.training_list << { 'name' => 'Scuttlers', 'skill' => 'Staves', 'start' => 35, 'scripts' => [SCUTTLER_HUNT] }
+    defenses = ['Parry Ability', 'Shield Usage', 'Evasion']
+    @scuttler_settings = Settings.new(health_threshold: 75, safe_room: 851, scuttler_trial_verified: true,
+                                       hunting_info: [{ :zone => 'crauyarin_scuttler', 'stop_on' => defenses }])
+    child_ends_after(1, 'hunting-buddy')
+
+    record = run_line(SCUTTLER_HUNT)
+    assert_equal [['hunting-buddy', ['def']]], @started
+    assert_equal defenses, record['targets']
     assert_equal 'maintenance_due', record['result']
     assert_equal({ 'before' => ['None', nil], 'after' => ['Light Burden', nil] }, record['loot'])
     assert_equal 1, $T2.shutdowns

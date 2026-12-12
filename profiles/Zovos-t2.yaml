@@ -10,7 +10,7 @@
 # whenever its cooldown has passed. A cooldown needs a single skill name.
 #
 # The schedule:
-#   1. Weapon rotation: one hunting-buddy run of two hunts (hunting_info).
+#   1. Scuttler defenses: one hunting-buddy run using the def profile.
 #      Its cooldown (Twohanded Edged, 60 minutes) is the town window.
 #   2. Empathy, at most every 30 minutes: the only unmet circle requirement.
 #   3. The other town blocks take turns. `fair` makes a block give way to a
@@ -29,12 +29,12 @@
 # is never stopped from outside. crossing-training never exits; T2 must not
 # start it.
 training_list:
-  - name: Weapon rotation
+  - name: Scuttler defenses
     skill: Twohanded Edged
     start: 35
-    minutes: 48
+    minutes: 15
     scripts:
-      - zovos-train t2 hunting-buddy t2
+      - zovos-train t2 hunting-buddy def
   - name: Empathy (perceive health walk)
     skill: Empathy
     start: 25
@@ -91,12 +91,12 @@ training_list:
     minutes: 5
     scripts:
       - zovos-train t2 max=15 fair outdoorsmanship 10 skip_magic room=851
-  - name: Weapon rotation (nothing else due)
+  - name: Scuttler defenses (nothing else due)
     skill: Staves
     start: 35
-    minutes: 48
+    minutes: 15
     scripts:
-      - zovos-train t2 restart=Twohanded_Edged hunting-buddy t2
+      - zovos-train t2 restart=Twohanded_Edged hunting-buddy def
 
 # T2 cooldowns in seconds, counted from when a block ends. Replaces the base
 # list. Staves has none on purpose: the last block is the fallback.
@@ -195,7 +195,8 @@ training_abilities:
   Tactics: 30
   Stealth: 60
 
-# One hunting-buddy run, two hunts in the same room. hunting-buddy adds this
+# Manual weapon backtraining, not scheduled by T2. Two hunts in the same
+# room. hunting-buddy adds this
 # file's suffix to `args` unless it is already there, so the first hunt starts
 # combat-trainer with "construct t2 sig": Zovos-sig.yaml is loaded after this
 # file and narrows weapon_training to the three signature weapons. The second

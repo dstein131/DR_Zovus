@@ -70,7 +70,10 @@ state. The lines below omit `fair` so old T2 timers don't defer these trials.
 If a block times out, check why and review safe limits before running T2.
 Do not raise a limit simply to make a stuck trainer run longer.
 
-## 4. One hunt, by hand, watched throughout
+## 4. Hunt checks, by hand, watched throughout
+
+The lachmate table below is for **manual weapon backtraining** only.
+Scuttlers are now the T2 default; follow the separate scuttler checklist.
 
 Fare for the ferry on hand. Confirm with `PERCEIVE` that the creatures in
 the estate have no life essence before any attack, as before.
@@ -90,9 +93,45 @@ gem pouch is needed for manual gem collection, not for the T2 loot loop.
 | 4.8 | `,zovos-stop` or normal end | Within the normal upstream hunt cleanup, hunting-buddy stops its children, releases cyclic spells, and returns to the safe room | Verify the actual room, cyclic, hands and script list. |
 | 4.9 | `EXP ALL` | — | Import; compare with 1.3 using `training_audit.rb plan --before … --after …` |
 
-`def` is a separate, unverified scuttler overlay, not a next step in this
-checklist. Do not select it automatically or rely on its crowd monitor to
-prevent Enrichment.
+### Crauyarin scuttler defense trial
+
+The [Southern Trade Route][scuttler] profile is T2's default hunt, but both
+scheduled hunt slots stop before inspection or travel while
+`scuttler_trial_verified` is false. T2 does not substitute lachmates when
+blocked. Leave the flag off until the attended trial verifies the setup,
+target identification before offense, defense gains and reliable retreat.
+
+Installed
+and [pinned DR-Scripts][scuttler-zone] list rooms 17001–17006. The wiki lists a 515–725
+teaching range and reports that one player's Evasion stayed near dabbling
+at 770; neither number establishes Zovos's cap.
+
+1. With T2 stopped, record `EXP EVASION`, `EXP SHIELD USAGE`, and
+   `EXP PARRY ABILITY`. Start healthy, with zero shock, no burden, the
+   usual armor and shield, ferry fare, and a known exit. Scout the route
+   and retreat by hand before running the trial. Confirm the exact
+   **Crauyarin** scuttler with `LOOK` and `PERCEIVE <creature>`; require
+   the no-life-essence reply before any offense. Do not proceed with
+   a mixed roster, uncertain exits, or more than one creature.
+2. After scouting, use `,validate def` to check the overlay. The attended
+   command is `,hunting-buddy def`, not `,hunting-buddy t2 def`: the
+   overlay passes `t2 def` to combat-trainer itself. Hunting-buddy picks
+   its own room and can start combat immediately. If you cannot verify
+   the exact target before offense, do the initial defense check by hand
+   instead. The scripted leg has a five-minute limit, leaves looting and
+   skinning off, and requests a stop at Light Burden.
+3. Leave immediately if a second creature appears, the roster changes
+   unexpectedly, or you see a dangerous dart, injury, shock, or bleeding.
+   `,zovos-stop` requests the regular end; use the verified exit by hand
+   if delay is unsafe. The monitor polls at two creatures; it cannot
+   prevent a lethal Crystal Dart after a third triggers Enrichment.
+4. Once back and safe, record the same defense readings, minutes actually
+   in combat, highest mindstates, damage taken, and exit result. Compare
+   with a lachmate session of similar active combat time. Lachmates remain
+   available for manual weapon backtraining.
+
+[scuttler]: https://elanthipedia.play.net/index.php?title=Crauyarin_scuttler&oldid=693701
+[scuttler-zone]: https://github.com/elanthia-online/dr-scripts/blob/3f9f78a1f35de268f808110c71dda57953e6de80/data/base-hunting.yaml
 
 ### Loot, sale and bank check
 
@@ -134,7 +173,7 @@ the game state manually.
 
 | # | Do | Expect |
 | --- | --- | --- |
-| 6.1 | `,t2 t2` | T2 announces the first block below its start, then `EXECUTE zovos-train t2 …`. Each block ends with a `zovos-train` summary line. |
+| 6.1 | `,t2 t2` | The first due hunt selects `def`. While the trial is unverified, the wrapper records `blocked_unsafe` and asks T2 to shut down without starting a hunt. |
 | 6.2 | Inspect a few block transitions | Main hunt cooldown 60 minutes from its end; Empathy then due town blocks, with a fallback hunt if none are due. Cooldowns are minimums. Use `,force zovos-train report` if T2 already owns a wrapper instance. |
 | 6.3 | `,zovos-stop` | Asks T2 to stop after the current block and an active hunt to wind down. Town trainers finish or time out. Verify the children and location. |
 | 6.4 | Emergency only: `,kill t2` | Stops the script chain in place, **not** a walk back. The character may still be engaged. Verify `,list`, combat, cyclics and items immediately; use your known exit. |

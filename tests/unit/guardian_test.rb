@@ -151,18 +151,18 @@ class GuardianTest < Minitest::Test
     $HUNTING_BUDDY = Object.new
     $HUNTING_BUDDY.define_singleton_method(:stop_hunting) { stops += 1 }
     summon
-    at(2) { DRRoom.npcs = %w[scuttler scuttler warrior] }
-    at(4) { DRRoom.npcs = %w[scuttler scuttler scuttler warrior] }
+    at(2) { DRRoom.npcs = %w[scuttler warrior] }
+    at(4) { DRRoom.npcs = %w[scuttler scuttler warrior] }
     at(8) { DRRoom.npcs = %w[scuttler warrior] }
     at(10) { DRRoom.npcs = %w[scuttler scuttler scuttler scuttler] }
     at(12) { Script.running = ['combat-trainer'] }
     at(14) { DRRoom.npcs = [] }
-    at(16) { DRRoom.npcs = %w[scuttler scuttler scuttler] }
+    at(16) { DRRoom.npcs = %w[scuttler scuttler] }
     at(20) { Script.running = [] }
-    output = run_script('crowd=3')
-    assert_equal 2, stops, 'two creatures and a warrior are under the limit; each crowd asks once'
-    assert_includes output, '3 creatures in the room (limit 3). Asked hunting-buddy to end the hunt and walk back.'
-    assert_includes output, '3 creatures in the room (limit 3) and hunting-buddy is not running: leave by hand.'
+    output = run_script('crowd=2')
+    assert_equal 2, stops, 'one scuttler and a warrior are under the limit; each crowd asks once'
+    assert_includes output, '2 creatures in the room (limit 2). Asked hunting-buddy to end the hunt and walk back.'
+    assert_includes output, '2 creatures in the room (limit 2) and hunting-buddy is not running: leave by hand.'
     assert_includes output, 'hunt ended for a crowd 3 times.'
   ensure
     $HUNTING_BUDDY = nil

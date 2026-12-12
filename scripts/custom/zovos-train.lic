@@ -164,7 +164,9 @@ train = lambda do
 
   command = ([child] + rest).join(' ')
   settings = get_settings([suffix])
-  loot = settings.loot_maintenance if suffix == 't2' && rest == ['t2'] && child == 'hunting-buddy' && settings.respond_to?(:loot_maintenance)
+  scuttler_hunt = suffix == 't2' && child == 'hunting-buddy' && rest == ['def']
+  hunt_settings = scuttler_hunt ? get_settings(rest) : settings
+  loot = settings.loot_maintenance if suffix == 't2' && child == 'hunting-buddy' && (rest == ['t2'] || scuttler_hunt) && settings.respond_to?(:loot_maintenance)
   loot_enabled = !loot.nil? && !(loot.is_a?(Hash) && loot['enabled'] == false)
   list = settings.training_list.is_a?(Array) ? settings.training_list.select { |entry| entry.is_a?(Hash) } : []
   name_of = ->(entry) { (entry['name'] || Array(entry['skill']).join(', ')).to_s }
@@ -174,8 +176,8 @@ train = lambda do
   timers = settings.exp_timers.is_a?(Hash) ? settings.exp_timers : {}
   # T2 gives a block a cooldown only when its `skill` is a single name in exp_timers.
   cooldown = block && block['skill'].is_a?(String) ? timers[block['skill']] : nil
-  hunts = child == 'hunting-buddy' && settings.hunting_info.is_a?(Array) ? settings.hunting_info : []
-  gate = block ? Array(block['skill']).map(&:to_s) : []
+  hunts = child == 'hunting-buddy' && hunt_settings.hunting_info.is_a?(Array) ? hunt_settings.hunting_info : []
+  gate = block && !scuttler_hunt ? Array(block['skill']).map(&:to_s) : []
   targets = gate | also | hunts.flat_map { |hunt| hunt.is_a?(Hash) ? Array(hunt['stop_on']).map(&:to_s) : [] }
 
   clock = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }
@@ -193,7 +195,7 @@ train = lambda do
     elsif injuries.any? { |_part, injury| injury['wound'].positive? }
       reasons << 'wounded'
     end
-    floor = settings.health_threshold
+    floor = hunt_settings.health_threshold
     health = DRStats.health
     if floor.is_a?(Integer) && floor.positive?
       reasons << 'health not observed' unless health.is_a?(Numeric)
@@ -290,6 +292,13 @@ train = lambda do
     next
   end
 
+  if scuttler_hunt && !(hunt_settings.respond_to?(:scuttler_trial_verified) && hunt_settings.scuttler_trial_verified == true)
+    reason = 'Scuttler hunt not started: attended trial and combat setup are not verified'
+    finish.call('blocked_unsafe', reason)
+    stop_t2.call(reason)
+    next
+  end
+
   if block && backed_off.call(label)
     remaining = (state[label]['retry_after'].to_f - Time.now.to_f).ceil
     finish.call('skipped_backoff', "taught nothing in #{state[label]['misses']} runs; next try in #{(remaining / 60.0).ceil} min")
@@ -298,7 +307,7 @@ train = lambda do
   end
 
   before = observe.call
-  high = settings.stop_on_high_threshold if settings.respond_to?(:stop_on_high_threshold)
+  high = hunt_settings.stop_on_high_threshold if hunt_settings.respond_to?(:stop_on_high_threshold)
   if block && high.is_a?(Integer) && !hunts.empty? && hunts.all? do |hunt|
        skills = hunt.is_a?(Hash) ? hunt['stop_on'] : nil
        skills.is_a?(Array) && !skills.empty? && skills.all? { |name| before[name] && before[name][2] >= high }
@@ -350,12 +359,12 @@ train = lambda do
       blocked = []
       if !room_id
         blocked << 'current room is not mapped'
-      elsif returning && room_id != settings.safe_room
-        blocked << (settings.safe_room ? "not back in safe room #{settings.safe_room} (current room #{room_id})" : 'no safe return room configured')
+      elsif returning && room_id != hunt_settings.safe_room
+        blocked << (hunt_settings.safe_room ? "not back in safe room #{hunt_settings.safe_room} (current room #{room_id})" : 'no safe return room configured')
       end
       if !roster.is_a?(Array)
         blocked << 'room creature list is unconfirmed'
-      elsif !roster.empty? && !(room_id && room_id == settings.safe_room && ZovosLoot.verified_shadow_servants?(roster))
+      elsif !roster.empty? && !(room_id && room_id == hunt_settings.safe_room && ZovosLoot.verified_shadow_servants?(roster))
         blocked << "Lich detects creatures or other NPCs in the room (#{roster.join(', ')})"
       end
       blocked << 'not standing' unless standing?

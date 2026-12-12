@@ -58,7 +58,7 @@ of attacks. No game command is sent to fill a gap in telemetry. The original
 1. **Restore productive time, not longer sessions.** Resolve the backpack
    backlog, gem routing and condition first. See the [loot workflow](loot-maintenance.md),
    [Empath workflows](empath-workflows.md) and [construct trial](combat-empath.md).
-   Keep the default two lachmate legs for weapons. The recorded Parry,
+   Keep the two lachmate legs for manual weapon backtraining. The recorded Parry,
    Shield and Evasion rank changes (+0.39, +0.10, +0.01 in 4.05 hours of
    blocks that included combat) justify a separate defense trial, not an
    automatic move to more dangerous opponents.
@@ -290,12 +290,12 @@ Evasion at 670. Changing zone needs approval and a watched trial.
 
 ## Zovos: T2 rotation
 
-[`Zovos-t2.yaml`](../profiles/Zovos-t2.yaml) starts with two lachmate legs
-of up to 20 minutes each. T2 uses `start: 35` to make the hunt due after
-the 60-minute cooldown; hunting-buddy still skips a leg if all its
-weapon skills are at 32 or higher. Each hunt uses the same worn gear,
-`health_threshold: 60`, and Guardian Spirit's defensive order. The
-route from Crossing uses Alfren's Ferry; keep fare on hand.
+[`Zovos-t2.yaml`](../profiles/Zovos-t2.yaml) selects Crauyarin scuttlers
+through `def` for the main and fallback hunt slots. It still uses
+`start: 35` and the 60-minute main cooldown. The wrapper will not start
+either leg until the [attended checks](live-validation.md#crauyarin-scuttler-defense-trial)
+pass. The two lachmate legs remain available for manual weapon backtraining
+with `,zovos-train t2 hunting-buddy t2`. Keep ferry fare on hand.
 
 The Empathy walk has a 30-minute cooldown. The shared
 [`perceive_health_rooms`](../profiles/Zovos-setup.yaml) overrides the
@@ -378,9 +378,12 @@ are another construct candidate, with a listed 500-700 range and installed
 zone `ashu_hhinvi`. They are not local to Crossing and can swarm up to four;
 they are not an automatic first-return hunt.
 
-[`Zovos-def.yaml`](../profiles/Zovos-def.yaml) contains an experimental
-Crauyarin scuttler trial (listed 515–725 ranks). It is not in T2. At three
-scuttlers the room can become lethal before a Guardian poll or orderly
-exit. Do not attempt it as the first hunt. Before any offense, independently
-verify the target has no life essence, equipment handling, current
-condition, and a known route and safe exit.
+[`Zovos-def.yaml`](../profiles/Zovos-def.yaml) is the next attended defense
+trial: Crauyarin scuttlers (listed 515–725 ranks, with dabbling reported
+near 770 Evasion). The T2 default points here but cannot start unverified.
+Three scuttlers can make Crystal Dart
+lethal before an orderly exit; the trial requests a stop at two and caps
+the combat leg at five minutes. Follow the [scout and measurement steps](live-validation.md#crauyarin-scuttler-defense-trial)
+before considering a rotation change. Scuttlers drop gems and can be
+skinned, but the first trial measures defenses only, with no loot stows or
+skinning.
