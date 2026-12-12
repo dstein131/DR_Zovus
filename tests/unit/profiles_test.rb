@@ -72,8 +72,6 @@ class ProfilesTest < Minitest::Test
     assert_equal ['crauyarin_scuttler', ['construct', 't2', 'def']], [hunt[:zone], hunt['args']]
     assert_operator defensive['health_threshold'], :>, t2['health_threshold']
     assert defensive['sell_loot_skip_bank']
-    assert_equal t2['gear_sets']['standard'], defensive['gear_sets']['standard']
-    assert_equal t2['gear'].select { |item| item[:is_worn] }, defensive['gear']
     [profile, t2, profile('t2', 'sig'), profile('t2', 'def')].each do |effective|
       guardian = effective['buff_spells']['Guardian Spirit']
       assert_equal [true, 'cast custom', 'warrior to behavior defensive'], guardian.values_at('use_auto_mana', 'cast', 'command')
@@ -82,6 +80,16 @@ class ProfilesTest < Minitest::Test
     end
     assert_equal false, profile('t2', 'def')['loot_bodies']
     assert_empty t2['t2_after_shutdown']
+  end
+
+  def test_standard_return_gear_resolves_for_shared_and_scuttler_profiles
+    standard = t2['gear_sets'].fetch('standard')
+    [profile, profile('def'), profile('t2', 'def')].each do |effective|
+      assert_equal standard, effective['gear_sets'].fetch('standard')
+      worn = effective['gear'].select { |item| item[:is_worn] }
+      assert_equal standard, worn.map { |item| item.values_at(:adjective, :name).join(' ') }
+    end
+    assert_equal t2['gear'], profile('t2', 'def')['gear'], 'the scuttler overlay must not drop the configured weapons'
   end
 
   def test_scuttler_trial_requests_early_exit_without_field_maintenance

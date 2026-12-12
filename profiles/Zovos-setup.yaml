@@ -11,6 +11,31 @@ cambrinth_cap: 200
 # healer.lic treats only these characters. Empty means nobody.
 friends: []
 
+# Worn armor and shield for callers that load setup without a hunt suffix.
+gear:
+  - :name: helm
+    :adjective: leather
+    :is_worn: true
+  - :name: mask
+    :adjective: plate
+    :is_worn: true
+  - :name: hauberk
+    :adjective: darkstone
+    :is_worn: true
+  - :name: shield
+    :adjective: leather
+    :is_worn: true
+  - :name: gloves
+    :adjective: brigandine
+    :is_worn: true
+gear_sets:
+  standard:
+    - leather helm
+    - plate mask
+    - darkstone hauberk
+    - leather shield
+    - brigandine gloves
+
 # attunement health reads the shared setup. Keep the Crossing route but
 # finish the full walk at Pine Needle Path, not the apprentice's shop (19078).
 perceive_health_rooms: [8266, 850, 7902, 19077, 815, 793, 8265, 4652, 19093, 851]

@@ -393,11 +393,3 @@ gear:
   - :name: gloves
     :adjective: brigandine
     :is_worn: true
-
-gear_sets:
-  standard:
-    - leather helm
-    - plate mask
-    - darkstone hauberk
-    - leather shield
-    - brigandine gloves

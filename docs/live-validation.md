@@ -114,7 +114,8 @@ at 770; neither number establishes Zovos's cap.
    the no-life-essence reply before any offense. Do not proceed with
    a mixed roster, uncertain exits, or more than one creature.
 2. After scouting, use `,validate def` to check the overlay. The attended
-   command is `,hunting-buddy def`, not `,hunting-buddy t2 def`: the
+   command is `,hunting-buddy def`, not bare `,hunting-buddy` or
+   `,hunting-buddy t2 def`: the
    overlay passes `t2 def` to combat-trainer itself. Hunting-buddy picks
    its own room and can start combat immediately. If you cannot verify
    the exact target before offense, do the initial defense check by hand

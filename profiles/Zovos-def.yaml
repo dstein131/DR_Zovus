@@ -23,33 +23,8 @@ scuttler_trial_verified: false
 # Keep the defensive trial focused on combat; it inherits T2 settings.
 loot_bodies: false
 
-# The return to safe_room uses hunting-buddy's own settings. Match the worn
-# set in Zovos-t2.yaml so that return does not change armor.
-gear:
-  - :name: helm
-    :adjective: leather
-    :is_worn: true
-  - :name: mask
-    :adjective: plate
-    :is_worn: true
-  - :name: hauberk
-    :adjective: darkstone
-    :is_worn: true
-  - :name: shield
-    :adjective: leather
-    :is_worn: true
-  - :name: gloves
-    :adjective: brigandine
-    :is_worn: true
-
-gear_sets:
-  standard:
-    - leather helm
-    - plate mask
-    - darkstone hauberk
-    - leather shield
-    - brigandine gloves
-
+# Hunting-buddy inherits the shared worn gear for its return. Do not override
+# gear here: combat-trainer loads t2 first and needs its weapon entries.
 hunting_info:
   - :zone: crauyarin_scuttler
     :duration: 5

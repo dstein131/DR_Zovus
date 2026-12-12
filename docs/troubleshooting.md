@@ -65,6 +65,15 @@ and the last walk rather than relying on T2's `Completed` line.
 
 ## Starter profile combat diagnostics
 
+If `hunting-buddy` prints `Could not find gear set 'standard'` just after
+`Returning to safe room`, it failed to restore the configured armor and
+shield. Check `LOOK` and `INVENTORY COMBAT` before starting anything else.
+Zovos's shared profile now provides the existing `standard` set for that
+return. A bare `,hunting-buddy` does **not** select the scuttler profile
+and can run restock even with no hunt queued. See the
+[scuttler checklist](live-validation.md#crauyarin-scuttler-defense-trial);
+the scheduled T2 scuttler hunt still requires attended verification.
+
 The defaults-only starter profile can pass the filename and YAML checks
 while failing the combat checks. Unconfigured `weapon_training`, no
 `standard` gear set, and the inherited `Small Edged` `dance_skill`

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Define the existing `standard` armor and shield in the shared profile
+  so the hunt return can restore them without a suffix.
 - Make Crauyarin scuttlers the default T2 hunt, blocked pending attended
   verification. Keep lachmates available for manual weapon backtraining.
   Request a scuttler retreat below the Enrichment threshold.

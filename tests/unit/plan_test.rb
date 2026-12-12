@@ -266,7 +266,8 @@ class PlanTest < Minitest::Test
             repo_policy.deferred.keys + repo_policy.circle_requirements.map { |r| r['skill'] }
     assert_empty named - known, 'the policy names a skill the trainer map does not know'
     assert_empty repo_policy.titles - titles_data.titles.keys
-    working = TrainingAudit::Profile.load([File.join(REPO, 'profiles', 'Zovos-t2.yaml')])
+    layers = %w[setup t2].map { |suffix| File.join(REPO, 'profiles', "Zovos-#{suffix}.yaml") }
+    working = TrainingAudit::Profile.load(layers)
     worn = repo_policy.armor['worn'].map { |piece| piece['item'] } + [repo_policy.armor['shield']]
     assert_equal working['gear_sets'][repo_policy.armor['revert_gear_set']].sort, worn.sort, 'the policy lists exactly the worn set'
     assert(repo_policy.armor['worn'].all? { |piece| piece['armor_skill'].nil? }, 'armor classes stay unset until APPRAISE confirms them')
