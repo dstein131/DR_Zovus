@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=none
-# Crauyarin scuttlers are T2's default hunt. The wrapper blocks that hunt
-# until the attended trial and combat setup are verified. Not yet run in game.
+# Crauyarin scuttlers are T2's default hunt. Set scuttler_hunt_enabled
+# to false to block both scheduled hunts before travel.
 #
 # Why it exists: gigantic lachmates are level 80 and teach skills from 350 to
 # 550 ranks (Elanthipedia). Evasion 670, Shield Usage 613 and Parry Ability
@@ -8,10 +8,10 @@
 # 0-1 learning states, and the weapons (494-530) will pass 550 too. Scuttlers
 # are level 100 constructs on the same map, with a listed range of 515-725.
 #
-# Why it starts locked: scuttlers attack at range and in melee, cast
+# Crowd risk: scuttlers attack at range and in melee, cast
 # Crystal Dart, and three or more in one room gain Enrichment, which can kill
 # outright (Elanthipedia, Crauyarin scuttler). The monitor requests a stop
-# at two creatures, one below the Enrichment threshold. It polls and
+# at three creatures, the Enrichment threshold. It polls and
 # cannot guarantee escape; see the manual scouting steps in live-validation.md.
 #
 # Pass only def to hunting-buddy: passing t2 as well queues the lachmate
@@ -19,7 +19,7 @@
 health_threshold: 75
 sell_loot_skip_bank: true
 stop_on_familiar_drag: true
-scuttler_trial_verified: false
+scuttler_hunt_enabled: true
 # Keep the defensive trial focused on combat; it inherits T2 settings.
 loot_bodies: false
 
@@ -38,4 +38,4 @@ hunting_info:
       - t2
       - def
     during:
-      - zovos-guardian crowd=2
+      - zovos-guardian crowd=3

@@ -77,7 +77,7 @@ class TrainTest < Minitest::Test
   Skill = Struct.new(:name, :rank, :percent, :exp)
   RoomCreature = Struct.new(:name, :crtr_flags?, :ever_hostile?)
   Settings = Struct.new(:training_list, :exp_timers, :health_threshold, :hunting_info, :stop_on_high_threshold,
-                        :loot_maintenance, :safe_room, :scuttler_trial_verified, keyword_init: true)
+                        :loot_maintenance, :safe_room, :scuttler_hunt_enabled, keyword_init: true)
   FakeT2 = Struct.new(:shutdowns) do
     def shutdown = self.shutdowns += 1
   end
@@ -211,23 +211,23 @@ class TrainTest < Minitest::Test
     assert_equal 1, $T2.shutdowns
   end
 
-  def test_unverified_scuttler_hunt_stops_t2_without_inspection_travel_or_fallback
+  def test_disabled_scuttler_hunt_stops_t2_without_inspection_travel_or_fallback
     enable_loot_guard('None')
-    @scuttler_settings = Settings.new(health_threshold: 75, scuttler_trial_verified: false)
+    @scuttler_settings = Settings.new(health_threshold: 75, scuttler_hunt_enabled: false)
 
     record = run_line(SCUTTLER_HUNT)
     assert_equal 'blocked_unsafe', record['result']
-    assert_includes record['stop_reason'], 'combat setup are not verified'
+    assert_includes record['stop_reason'], 'scuttler_hunt_enabled must be true'
     assert_empty @started
     assert_equal ['None'], Lich::Util.burdens
     assert_equal 1, $T2.shutdowns
   end
 
-  def test_verified_scuttler_hunt_uses_defense_targets_and_keeps_the_loot_guard
+  def test_enabled_scuttler_hunt_uses_defense_targets_and_keeps_the_loot_guard
     enable_loot_guard('None', 'Light Burden')
     @settings.training_list << { 'name' => 'Scuttlers', 'skill' => 'Staves', 'start' => 35, 'scripts' => [SCUTTLER_HUNT] }
     defenses = ['Parry Ability', 'Shield Usage', 'Evasion']
-    @scuttler_settings = Settings.new(health_threshold: 75, safe_room: 851, scuttler_trial_verified: true,
+    @scuttler_settings = Settings.new(health_threshold: 75, safe_room: 851, scuttler_hunt_enabled: true,
                                        hunting_info: [{ :zone => 'crauyarin_scuttler', 'stop_on' => defenses }])
     child_ends_after(1, 'hunting-buddy')
 

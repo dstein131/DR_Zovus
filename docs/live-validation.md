@@ -95,11 +95,7 @@ gem pouch is needed for manual gem collection, not for the T2 loot loop.
 
 ### Crauyarin scuttler defense trial
 
-The [Southern Trade Route][scuttler] profile is T2's default hunt, but both
-scheduled hunt slots stop before inspection or travel while
-`scuttler_trial_verified` is false. T2 does not substitute lachmates when
-blocked. Leave the flag off until the attended trial verifies the setup,
-target identification before offense, defense gains and reliable retreat.
+Both T2 slots use the [Southern Trade Route][scuttler] profile. Set `scuttler_hunt_enabled: false` in Zovos-def.yaml to stop T2 before travel. Enabling the hunt does not verify the setup. Watch the first run closely.
 
 Installed
 and [pinned DR-Scripts][scuttler-zone] list rooms 17001–17006. The wiki lists a 515–725
@@ -121,10 +117,10 @@ at 770; neither number establishes Zovos's cap.
    the exact target before offense, do the initial defense check by hand
    instead. The scripted leg has a five-minute limit, leaves looting and
    skinning off, and requests a stop at Light Burden.
-3. Leave immediately if a second creature appears, the roster changes
+3. Leave immediately if a third creature appears, the roster changes
    unexpectedly, or you see a dangerous dart, injury, shock, or bleeding.
    `,zovos-stop` requests the regular end; use the verified exit by hand
-   if delay is unsafe. The monitor polls at two creatures; it cannot
+   if delay is unsafe. The monitor requests a return at three creatures; it cannot
    prevent a lethal Crystal Dart after a third triggers Enrichment.
 4. Once back and safe, record the same defense readings, minutes actually
    in combat, highest mindstates, damage taken, and exit result. Compare

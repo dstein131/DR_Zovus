@@ -96,17 +96,17 @@ class ProfilesTest < Minitest::Test
     defensive = profile('def')
     hunt = defensive.hunting_info.fetch(0)
     assert_equal [5, 1], hunt.values_at(:duration, 'stop_on_encumbrance')
-    assert_equal ['zovos-guardian crowd=2'], hunt['during']
+    assert_equal ['zovos-guardian crowd=3'], hunt['during']
     assert_equal ['Parry Ability', 'Shield Usage', 'Evasion'], hunt['stop_on']
     assert_equal true, defensive['stop_on_familiar_drag']
     combat = profile('t2', 'def')
     assert_equal [false, false, false], [combat['loot_bodies'], combat['autoloot_gems'], combat['skinning']['skin']]
   end
 
-  def test_t2_selects_scuttlers_for_both_hunt_slots_but_blocks_unverified_combat
+  def test_t2_selects_scuttlers_for_both_hunt_slots_and_enables_them
     hunts = t2.blocks_for('hunting-buddy')
     assert_equal [['def'], ['def']], hunts.flat_map { |block| t2.commands(block).map(&:args) }
-    assert_equal false, profile('def')['scuttler_trial_verified']
+    assert_equal true, profile('def')['scuttler_hunt_enabled']
   end
 
   def test_both_lachmate_legs_loot_treasure_without_boxes_or_automatic_sales

@@ -292,8 +292,8 @@ train = lambda do
     next
   end
 
-  if scuttler_hunt && !(hunt_settings.respond_to?(:scuttler_trial_verified) && hunt_settings.scuttler_trial_verified == true)
-    reason = 'Scuttler hunt not started: attended trial and combat setup are not verified'
+  if scuttler_hunt && !(hunt_settings.respond_to?(:scuttler_hunt_enabled) && hunt_settings.scuttler_hunt_enabled == true)
+    reason = 'Scuttler hunt not started: scuttler_hunt_enabled must be true in Zovos-def.yaml'
     finish.call('blocked_unsafe', reason)
     stop_t2.call(reason)
     next
